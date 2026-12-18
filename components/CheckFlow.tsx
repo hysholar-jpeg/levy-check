@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   buildPickDemand,
   createSession,
@@ -88,7 +88,22 @@ export function CheckFlow() {
       demand_name: kind === "other" ? demandName : null,
     });
     getBrowserSessionStore().save(session);
-    router.push("/result");
+    // Next.js keeps this page alive (hidden) after leaving it. Clear the
+    // answers in the same transition as the navigation, so "Check another
+    // demand" starts at step 1 without a flash.
+    startTransition(() => {
+      setStep(0);
+      setTrade(null);
+      setKind(null);
+      setDemandName("");
+      setCollector(null);
+      setAmountText("");
+      setFrequency(null);
+      setReceipt(null);
+      setPlace(null);
+      setLga("");
+      router.push("/result");
+    });
   };
 
   const questions = [
@@ -107,7 +122,7 @@ export function CheckFlow() {
             href="/"
             className="flex min-h-12 items-center rounded-lg px-2 text-lg font-semibold text-teal underline"
           >
-            ← {t("pick.back")}
+            <span aria-hidden="true">←</span> {t("pick.back")}
           </Link>
         ) : (
           <button
@@ -115,7 +130,7 @@ export function CheckFlow() {
             onClick={() => setStep(step - 1)}
             className="flex min-h-12 items-center rounded-lg px-2 text-lg font-semibold text-teal underline"
           >
-            ← {t("pick.back")}
+            <span aria-hidden="true">←</span> {t("pick.back")}
           </button>
         )}
         <ProgressDots step={step} label={t("pick.progress", { step: step + 1, total: TOTAL_STEPS })} />
