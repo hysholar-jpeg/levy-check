@@ -32,7 +32,15 @@ Not yet done: deployed URL, test on a real phone (needs a GitHub repo and a Verc
 What I redirected or changed: (human to fill in)
 Commits: 30a738d, c33dffc, 88a12b9, f742b1a.
 
+## Phase 0: connect the GitHub repo and choose the brief
+Prompt: the human asked which repo was connected, then "yes, connect hysholar-jpeg/levy-check and check it".
+What the agent did: connected the repo. It held one commit (e386047, 14:43 UTC) with a different, earlier "starter" `AGENTS.md` and `docs/BRIEF.md`. That starter brief conflicted with the Build Pack: Phase 0 was inspection only, there was no seed register, the disclaimer was left unwritten, there were 3 outcomes instead of 6, and the phase order was different. The agent listed the differences and pushed nothing until the human decided.
+Decision by the human: "Use the Build Pack", and keep the useful extra rules from the starter `AGENTS.md`.
+What the agent changed: merged the GitHub history into the local repo with no force push, keeping the Build Pack `AGENTS.md` and `docs/BRIEF.md` (the starter versions stay in history at e386047). Added four rules from the starter `AGENTS.md`: step-by-step explanations, only verified reporting channels, stop and ask on conflicts, and honest results.
+Commits: 77ba72a (merge), then the AGENTS.md and log commit.
+
 ## Decisions
+- The Build Pack (`docs/BRIEF.md`) is the source of truth, chosen by the human over the earlier starter brief.
 - Font: system sans-serif instead of Figtree, so the first page loads no font file on slow data (BRIEF 9 allows either).
 - Data files in Phase 0 are empty but schema-checked, with `last_checked: null` because nothing has been checked yet. The nine rules, five offices and a real `last_checked` date come in Phase 1. From then on the UI must show the date.
 - In `register.json`, the BRIEF's "n/a" for prohibitions is stored as `null` (amount, frequency, how to pay) and `[]` (collectors). A levy whose frequency is not known uses `"unknown"`.

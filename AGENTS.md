@@ -30,6 +30,12 @@ Levy Check is a mobile-first web app for traders, shop owners and riders in Kwar
 ## Definition of done for any task
 Typed; tested where it contains logic; builds; works at 375px; English and Yoruba both present; no console errors; no secrets; matches the BRIEF.
 
+## Kept from the earlier starter AGENTS.md
+- **Explain step by step.** The human is learning software development. Explain a technical term the first time you use it. Give commands with the exact folder to run them in, and say what each command does and what output to expect.
+- **Only verified reporting channels.** Show a phone number, email, website or reporting route only if an authoritative source confirms it. Otherwise it is `null` with `verify: true`, and the UI says "Check the official website for current contact details".
+- **Conflicts.** If this file and the BRIEF disagree, stop and ask the human rather than choosing silently.
+- **Honest results.** Never say a test, build or command passed unless you ran it and saw the result.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
