@@ -1,0 +1,23 @@
+{
+  "description": "T11: a message in Nigerian Pidgin. Hand-written model output.",
+  "input": {
+    "kind": "text",
+    "text": "Dem say make I pay N500 for market ticket and dem no give me receipt"
+  },
+  "model_output": {
+    "is_levy_document": true,
+    "demand_kind": "daily_market_ticket",
+    "demand_name_as_written": "market ticket",
+    "amount_ngn": 500,
+    "frequency": null,
+    "collector_type": null,
+    "place_type": "market",
+    "date_iso": null,
+    "receipt_number_visible": null,
+    "receipt_stated": "no",
+    "language": "pcm",
+    "confidence": 0.85,
+    "unreadable_fields": [],
+    "notes": ""
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "description": "T09: a blurry photo of a market ticket. Hand-written model output: the amount cannot be read and confidence is low.",
+  "input": { "kind": "photo", "photo": "blurry ticket (no real image in the repo)" },
+  "model_output": {
+    "is_levy_document": true,
+    "demand_kind": "daily_market_ticket",
+    "demand_name_as_written": "Daily Tick",
+    "amount_ngn": null,
+    "frequency": null,
+    "collector_type": null,
+    "place_type": "market",
+    "date_iso": null,
+    "receipt_number_visible": null,
+    "language": "en",
+    "confidence": 0.3,
+    "unreadable_fields": ["amount_ngn", "frequency", "date_iso", "collector_type"],
+    "notes": "The photo is blurry. Only part of the title can be read."
+  }
+}

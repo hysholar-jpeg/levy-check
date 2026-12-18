@@ -1,0 +1,20 @@
+{
+  "description": "T10: a photo that is not a ticket (a plant). Hand-written model output.",
+  "input": { "kind": "photo", "photo": "a potted plant (no real image in the repo)" },
+  "model_output": {
+    "is_levy_document": false,
+    "demand_kind": null,
+    "demand_name_as_written": null,
+    "amount_ngn": null,
+    "frequency": null,
+    "collector_type": null,
+    "place_type": null,
+    "date_iso": null,
+    "receipt_number_visible": null,
+    "receipt_stated": null,
+    "language": "en",
+    "confidence": 0.95,
+    "unreadable_fields": [],
+    "notes": "The photo shows a plant, not a payment demand."
+  }
+}
