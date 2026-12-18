@@ -106,7 +106,6 @@ describe("sendReport", () => {
         demand_kind: "road_sticker",
         amount_ngn: 2000,
       }),
-      demand_name: null,
       date_iso: "2026-12-18",
     },
     "A-OMBUD",

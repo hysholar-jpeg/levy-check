@@ -11,14 +11,7 @@ import { isDemand } from "../check-session";
 import { evaluate, type AuthorityId, type Demand } from "../engine";
 import { REGISTER, getAuthority } from "../engine/data";
 import { sendEmail, type SendEmailInput } from "../providers/brevo";
-import {
-  MAX_DEMAND_NAME_CHARS,
-  buildReportEmail,
-  chooseRecipient,
-  cleanDemandName,
-  isReportable,
-  looksLikeEmail,
-} from "../report-email";
+import { buildReportEmail, chooseRecipient, isReportable, looksLikeEmail } from "../report-email";
 import {
   clientKey,
   createRateLimiter,
@@ -49,10 +42,10 @@ function isRealDay(value: string): boolean {
   );
 }
 
-// Unknown keys (a verdict, text or recipient from the client) are dropped.
+// Unknown keys (a verdict, text, recipient or a typed demand_name from the
+// client) are dropped, not an error: no free text ever reaches the email.
 const Body = z.object({
   demand: z.unknown().refine(isDemand),
-  demand_name: z.string().max(MAX_DEMAND_NAME_CHARS).nullable(),
   date_iso: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDay),
   office_id: z.enum(AUTHORITY_IDS).optional(),
 });
@@ -139,11 +132,7 @@ export async function handleReport(request: Request, deps: ReportDeps = {}) {
 
   const email = buildReportEmail({
     verdict,
-    session: {
-      demand,
-      demand_name: cleanDemandName(parsed.data.demand_name),
-      date_iso: parsed.data.date_iso,
-    },
+    session: { demand, date_iso: parsed.data.date_iso },
     authority,
   });
 
