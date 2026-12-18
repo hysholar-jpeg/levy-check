@@ -218,6 +218,7 @@
   "about.email_soon": "Email address coming soon.",
   "about.link": "About Levy Check",
   "report.title": "Report this demand",
+  "report.loading": "Loading…",
   "report.calm": "Do not confront anyone. Ask for a receipt, keep the ticket, and report afterwards.",
   "report.none_title": "No check to report",
   "report.none_text": "Check a demand first. Then you can report it from the answer.",
