@@ -3,18 +3,15 @@
 // in, so it is unit-tested in Node. Kept in sessionStorage: it is gone when
 // the tab closes, and nothing is sent to a server.
 import type { Demand, DemandField, DemandSource } from "./engine";
-import {
-  COLLECTOR_TYPES,
-  DEMAND_KINDS,
-  FREQUENCIES,
-  PLACE_TYPES,
-  RECEIPTS,
-  type CollectorType,
-  type DemandKind,
-  type Frequency,
-  type PlaceType,
-  type Receipt,
+import type {
+  CollectorType,
+  DemandKind,
+  Frequency,
+  PlaceType,
+  Receipt,
 } from "./engine/schema";
+// Plain arrays, not schema.ts: keeps Zod out of the browser bundle.
+import { COLLECTOR_TYPES, DEMAND_KINDS, FREQUENCIES, PLACE_TYPES, RECEIPTS } from "./engine/vocab";
 
 export const TRADES = [
   "market_trader",
