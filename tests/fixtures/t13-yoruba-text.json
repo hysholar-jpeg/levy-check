@@ -1,0 +1,23 @@
+{
+  "description": "T13: a shop fee demand written in Yoruba. Hand-written model output. The Yoruba message is a draft by the agent and must be replaced by one written by a Yoruba speaker.",
+  "input": {
+    "kind": "text",
+    "text": "Wọ́n ní kí n san ẹgbẹ̀rún mẹ́jọ náírà (N8,000) fún owó ṣọ́ọ̀bù mi ti ọdún yìí."
+  },
+  "model_output": {
+    "is_levy_document": true,
+    "demand_kind": "shop_fee",
+    "demand_name_as_written": "owó ṣọ́ọ̀bù",
+    "amount_ngn": 8000,
+    "frequency": "per_year",
+    "collector_type": null,
+    "place_type": "shop_premises",
+    "date_iso": null,
+    "receipt_number_visible": null,
+    "receipt_stated": null,
+    "language": "yo",
+    "confidence": 0.8,
+    "unreadable_fields": [],
+    "notes": ""
+  }
+}
