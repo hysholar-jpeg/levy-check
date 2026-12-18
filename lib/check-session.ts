@@ -156,7 +156,8 @@ const oneOfOrNull = (list: readonly string[], v: unknown) =>
   v === null || (typeof v === "string" && list.includes(v));
 const stringOrNull = (v: unknown) => v === null || typeof v === "string";
 
-function isDemand(v: unknown): v is Demand {
+/** A demand that matches the vocabulary exactly. Also used by POST /api/report. */
+export function isDemand(v: unknown): v is Demand {
   if (!isObj(v)) return false;
   return (
     oneOfOrNull(DEMAND_KINDS, v.demand_kind) &&

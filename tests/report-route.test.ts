@@ -1,0 +1,313 @@
+// /api/report: one-tap sending. The server re-runs the engine, builds the
+// email itself and sends it with a fake sender (no network, no real key).
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildPickDemand } from "@/lib/check-session";
+import { evaluate, type Demand } from "@/lib/engine";
+import { REGISTER, getAuthority } from "@/lib/engine/data";
+import type { SendEmailInput } from "@/lib/providers/resend";
+import { SendError } from "@/lib/providers/resend";
+import { buildReportEmail } from "@/lib/report-email";
+import {
+  handleReport,
+  isReportSendingAvailable,
+  reportLimiter,
+  type Sender,
+} from "@/lib/server/report-handler";
+import { createRateLimiter } from "@/lib/server/rate-limit";
+
+vi.mock("next/server", () => ({ connection: async () => {} }));
+
+const KEY = "re_test_secret_key";
+const FROM = "Levy Check <onboarding@resend.dev>";
+const INBOX = "reports-inbox@example.org";
+const env = {
+  REPORT_EMAIL_PROVIDER: "resend",
+  REPORT_EMAIL_API_KEY: KEY,
+  REPORT_EMAIL_FROM: FROM,
+  REPORT_EMAIL_TO: INBOX,
+  REPORT_SEND_TO_OFFICES: "false",
+};
+
+// T04: road sticker, union leaders, N2,000 -> PROHIBITED (B-STICK), Tax Ombud first.
+const t04 = buildPickDemand({
+  demand_kind: "road_sticker",
+  collector_type: "union_association",
+  amount_ngn: 2000,
+  frequency: null,
+  receipt: null,
+  place_type: null,
+  lga: null,
+});
+// Daily market ticket at the register amount -> APPROVED.
+const approved = buildPickDemand({
+  demand_kind: "daily_market_ticket",
+  collector_type: "lg_official",
+  amount_ngn: 200,
+  frequency: "per_day",
+  receipt: "yes",
+  place_type: "market",
+  lga: null,
+});
+
+function body(over: Record<string, unknown> = {}) {
+  return { demand: t04, demand_name: null, date_iso: "2026-12-18", office_id: "A-OMBUD", ...over };
+}
+
+function post(value: unknown, headers: Record<string, string> = {}): Request {
+  return new Request("http://localhost/api/report", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: typeof value === "string" ? value : JSON.stringify(value),
+  });
+}
+
+function fakeSender(sent: SendEmailInput[] = []): Sender {
+  return async (input) => {
+    sent.push(input);
+    return { id: "fake-id" };
+  };
+}
+
+beforeEach(() => reportLimiter.reset());
+afterEach(() => vi.unstubAllEnvs());
+
+describe("isReportSendingAvailable", () => {
+  it("is true with provider resend, key, from and an inbox", () => {
+    expect(isReportSendingAvailable(env)).toBe(true);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: " Resend " })).toBe(true);
+  });
+
+  it("is false when any part is missing or wrong", () => {
+    expect(isReportSendingAvailable({})).toBe(false);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: "" })).toBe(false);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: "smtp" })).toBe(false);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_API_KEY: "" })).toBe(false);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_FROM: " " })).toBe(false);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_TO: undefined })).toBe(false);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_TO: "not-an-email" })).toBe(false);
+  });
+
+  it("is false with offices switched on but no inbox (no office email is confirmed and the register is sample)", () => {
+    expect(
+      isReportSendingAvailable({ ...env, REPORT_EMAIL_TO: "", REPORT_SEND_TO_OFFICES: "true" }),
+    ).toBe(false);
+  });
+});
+
+describe("GET /api/report", () => {
+  it("says false with no email settings, with no-store", async () => {
+    for (const name of Object.keys(env)) vi.stubEnv(name, "");
+    const { GET } = await import("@/app/api/report/route");
+    const res = await GET();
+    expect(await res.json()).toEqual({ available: false });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("says true when sending is set up, and never leaks the key or addresses", async () => {
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+    const { GET } = await import("@/app/api/report/route");
+    const res = await GET();
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ available: true });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    for (const secret of [KEY, INBOX, "onboarding@resend.dev", "resend"]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+});
+
+describe("POST /api/report", () => {
+  it("200: sends exactly the buildReportEmail text to REPORT_EMAIL_TO", async () => {
+    const sent: SendEmailInput[] = [];
+    const res = await handleReport(post(body()), { env, sender: fakeSender(sent) });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const json = await res.json();
+    expect(json).toEqual({ sent: true, to: "inbox", authority_id: "A-OMBUD" });
+
+    const expected = buildReportEmail({
+      verdict: evaluate(t04, REGISTER),
+      session: { demand: t04, demand_name: null, date_iso: "2026-12-18" },
+      authority: getAuthority("A-OMBUD"),
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toEqual({
+      apiKey: KEY,
+      from: FROM,
+      to: INBOX,
+      subject: expected.subject,
+      text: expected.text,
+    });
+    expect(sent[0].text).toContain("B-STICK");
+    // The answer to the browser never carries the key or an address.
+    const text = JSON.stringify(json);
+    expect(text).not.toContain(KEY);
+    expect(text).not.toContain(INBOX);
+  });
+
+  it("addresses the chosen office when it is on the route, else the first office", async () => {
+    const sent: SendEmailInput[] = [];
+    const kwirs = await handleReport(post(body({ office_id: "A-KWIRS" })), {
+      env,
+      sender: fakeSender(sent),
+    });
+    expect((await kwirs.json()).authority_id).toBe("A-KWIRS");
+    expect(sent[0].text).toContain(getAuthority("A-KWIRS").name_en);
+
+    const notRouted = await handleReport(post(body({ office_id: "A-LG" })), {
+      env,
+      sender: fakeSender(sent),
+    });
+    expect((await notRouted.json()).authority_id).toBe("A-OMBUD");
+
+    const none = await handleReport(post(body({ office_id: undefined })), {
+      env,
+      sender: fakeSender(sent),
+    });
+    expect((await none.json()).authority_id).toBe("A-OMBUD");
+  });
+
+  it("ignores a verdict, text or recipient sent by the client", async () => {
+    const sent: SendEmailInput[] = [];
+    const res = await handleReport(
+      post(
+        body({
+          verdict: { status: "APPROVED" },
+          text: "Pay me now",
+          subject: "Hi",
+          to: "attacker@example.com",
+          demand: { ...t04, status: "APPROVED", extra: "x" },
+        }),
+      ),
+      { env, sender: fakeSender(sent) },
+    );
+    expect(res.status).toBe(200);
+    expect(sent[0].to).toBe(INBOX);
+    expect(sent[0].text).not.toContain("Pay me now");
+    expect(sent[0].subject).not.toBe("Hi");
+  });
+
+  it("413 for a body over 4 KB", async () => {
+    const sender = vi.fn(fakeSender());
+    const res = await handleReport(post(body({ pad: "a".repeat(5000) })), { env, sender });
+    expect(res.status).toBe(413);
+    expect(sender).not.toHaveBeenCalled();
+  });
+
+  it("400 for an invalid body or demand", async () => {
+    const sender = vi.fn(fakeSender());
+    const bad: unknown[] = [
+      "not json",
+      null,
+      [],
+      {},
+      body({ demand: null }),
+      body({ demand: { ...t04, demand_kind: "bribe" } }),
+      body({ demand: { ...t04, amount_ngn: -5 } }),
+      body({ demand: { ...t04, amount_ngn: "2000" } }),
+      body({ demand: { ...t04, source: "ai" } }),
+      body({ demand: { ...t04, confidence: 2 } }),
+      body({ demand: { ...t04, missing_fields: ["name"] } }),
+      body({ demand: { ...t04, collector_type: "police" } }),
+      body({ demand_name: 5 }),
+      body({ demand_name: "a".repeat(81) }),
+      body({ date_iso: "18/12/2026" }),
+      body({ date_iso: "2026-02-30" }),
+      body({ date_iso: "2026-12-18T10:00:00Z" }),
+      body({ date_iso: undefined }),
+      body({ office_id: "A-NOPE" }),
+    ];
+    for (const value of bad) {
+      const res = await handleReport(post(value), { env, sender });
+      expect(res.status, JSON.stringify(value)).toBe(400);
+    }
+    expect(sender).not.toHaveBeenCalled();
+  });
+
+  it("400 not_reportable for an APPROVED demand, even if the client claims otherwise", async () => {
+    expect(evaluate(approved, REGISTER).status).toBe("APPROVED");
+    const sender = vi.fn(fakeSender());
+    const res = await handleReport(
+      post(body({ demand: approved, verdict: { status: "PROHIBITED" }, status: "PROHIBITED" })),
+      { env, sender },
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "not_reportable" });
+    expect(sender).not.toHaveBeenCalled();
+  });
+
+  it("400 not_reportable for an UNSURE demand", async () => {
+    const unsure: Demand = { ...t04, demand_kind: null };
+    const res = await handleReport(post(body({ demand: unsure })), { env, sender: fakeSender() });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "not_reportable" });
+  });
+
+  it("503 not_configured when sending is not set up", async () => {
+    const sender = vi.fn(fakeSender());
+    for (const partial of [
+      {},
+      { ...env, REPORT_EMAIL_PROVIDER: "" },
+      { ...env, REPORT_EMAIL_API_KEY: "" },
+      { ...env, REPORT_EMAIL_FROM: "" },
+      { ...env, REPORT_EMAIL_TO: "" },
+    ]) {
+      const res = await handleReport(post(body()), { env: partial, sender });
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: "not_configured" });
+    }
+    expect(sender).not.toHaveBeenCalled();
+  });
+
+  it("429 busy after 3 sends from the same IP", async () => {
+    const limiter = createRateLimiter(3, 10 * 60_000);
+    const ip = { "x-forwarded-for": "203.0.113.7, 10.0.0.1" };
+    const deps = { env, sender: fakeSender(), limiter };
+    for (let i = 0; i < 3; i++) {
+      expect((await handleReport(post(body(), ip), deps)).status).toBe(200);
+    }
+    const res = await handleReport(post(body(), ip), deps);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: "busy" });
+    const other = { "x-forwarded-for": "198.51.100.2" };
+    expect((await handleReport(post(body(), other), deps)).status).toBe(200);
+  });
+
+  it("the default limit is 3 sends per 10 minutes", async () => {
+    const ip = { "x-real-ip": "192.0.2.9" };
+    for (let i = 0; i < 3; i++) {
+      expect((await handleReport(post(body(), ip), { env, sender: fakeSender() })).status).toBe(200);
+    }
+    expect((await handleReport(post(body(), ip), { env, sender: fakeSender() })).status).toBe(429);
+    expect(reportLimiter.take("192.0.2.9", Date.now() + 10 * 60_000)).toBe(true);
+  });
+
+  it("502 send_failed when the provider fails, with nothing leaked", async () => {
+    for (const error of [new SendError("timeout"), new SendError("provider_error"), new Error(KEY)]) {
+      const sender: Sender = async () => {
+        throw error;
+      };
+      const res = await handleReport(post(body()), { env, sender, limiter: createRateLimiter(9, 1) });
+      expect(res.status).toBe(502);
+      const text = await res.text();
+      expect(JSON.parse(text)).toEqual({ error: "send_failed" });
+      expect(text).not.toContain(KEY);
+    }
+  });
+
+  it("never logs the demand, text, IP or addresses", async () => {
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => {}),
+    );
+    const failing: Sender = async () => {
+      throw new SendError("provider_error");
+    };
+    await handleReport(post(body(), { "x-forwarded-for": "203.0.113.50" }), { env, sender: fakeSender() });
+    await handleReport(post(body(), { "x-forwarded-for": "203.0.113.51" }), { env, sender: failing });
+    await handleReport(post("bad"), { env, sender: fakeSender() });
+    for (const spy of spies) {
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    }
+  });
+});

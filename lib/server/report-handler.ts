@@ -1,0 +1,160 @@
+// /api/report: one-tap sending of a report by email. Kept out of the route
+// file so tests can pass a fake sender, env and limiter.
+//
+// The server trusts nothing but the demand itself: it re-runs the engine,
+// picks the office from the verdict, builds the email with the same code as
+// the browser preview (lib/report-email.ts) and chooses the recipient from
+// its own settings. It never logs the demand, the text, the IP or addresses.
+import "server-only";
+import { z } from "zod";
+import { isDemand } from "../check-session";
+import { evaluate, type AuthorityId, type Demand } from "../engine";
+import { AUTHORITIES, REGISTER, getAuthority } from "../engine/data";
+import { sendEmail, type SendEmailInput } from "../providers/resend";
+import {
+  MAX_DEMAND_NAME_CHARS,
+  buildReportEmail,
+  chooseRecipient,
+  cleanDemandName,
+  isReportable,
+} from "../report-email";
+import {
+  clientKey,
+  createRateLimiter,
+  jsonError,
+  readJsonBody,
+  type RateLimiter,
+} from "./rate-limit";
+
+const MAX_BODY_BYTES = 4 * 1024;
+
+/** 3 sends per 10 minutes per client IP. */
+export const reportLimiter = createRateLimiter(3, 10 * 60_000);
+
+const AUTHORITY_IDS = [
+  "A-KWIRS",
+  "A-OMBUD",
+  "A-LG",
+  "A-PCC",
+  "A-POLICE",
+] as const satisfies readonly AuthorityId[];
+
+/** A YYYY-MM-DD date that exists in the calendar. */
+function isRealDay(value: string): boolean {
+  const [y, m, d] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return (
+    date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
+  );
+}
+
+// Unknown keys (a verdict, text or recipient from the client) are dropped.
+const Body = z.object({
+  demand: z.unknown().refine(isDemand),
+  demand_name: z.string().max(MAX_DEMAND_NAME_CHARS).nullable(),
+  date_iso: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDay),
+  office_id: z.enum(AUTHORITY_IDS).optional(),
+});
+
+/** A fresh demand with only the known fields. */
+function copyDemand(d: Demand): Demand {
+  return {
+    demand_kind: d.demand_kind,
+    amount_ngn: d.amount_ngn,
+    frequency: d.frequency,
+    collector_type: d.collector_type,
+    place_type: d.place_type,
+    receipt: d.receipt,
+    lga: d.lga,
+    source: d.source,
+    confidence: d.confidence,
+    missing_fields: [...d.missing_fields],
+  };
+}
+
+type Env = Record<string, string | undefined>;
+
+/** Provider, key and sender address, or null when sending is not set up. */
+function sendConfig(env: Env): { apiKey: string; from: string } | null {
+  const provider = env.REPORT_EMAIL_PROVIDER?.trim().toLowerCase();
+  const apiKey = env.REPORT_EMAIL_API_KEY?.trim();
+  const from = env.REPORT_EMAIL_FROM?.trim();
+  if (provider !== "resend" || !apiKey || !from) return null;
+  return { apiKey, from };
+}
+
+/** True when a report could be sent for at least one office. */
+export function isReportSendingAvailable(env: Env = process.env): boolean {
+  if (!sendConfig(env)) return false;
+  return AUTHORITIES.authorities.some(
+    (authority) => chooseRecipient({ authority, register: REGISTER, env }) !== null,
+  );
+}
+
+export type Sender = (input: SendEmailInput) => Promise<{ id: string }>;
+
+export interface ReportDeps {
+  env?: Env;
+  sender?: Sender;
+  limiter?: RateLimiter;
+}
+
+const noStore = { "cache-control": "no-store" };
+
+export async function handleReport(request: Request, deps: ReportDeps = {}) {
+  const env = deps.env ?? process.env;
+  const sender = deps.sender ?? ((input: SendEmailInput) => sendEmail(input));
+  const limiter = deps.limiter ?? reportLimiter;
+
+  const raw = await readJsonBody(request, MAX_BODY_BYTES);
+  if (!raw.ok) return raw.error === "too_large" ? jsonError(413, "too_large") : jsonError(400, "bad_request");
+  const parsed = Body.safeParse(raw.value);
+  if (!parsed.success) return jsonError(400, "bad_request");
+
+  // The verdict comes from the engine here, never from the client.
+  const demand = copyDemand(parsed.data.demand as Demand);
+  const verdict = evaluate(demand, REGISTER);
+  if (!isReportable(verdict.status) || verdict.authorities.length === 0) {
+    return jsonError(400, "not_reportable");
+  }
+
+  const officeId = parsed.data.office_id;
+  const authorityId: AuthorityId =
+    officeId !== undefined && verdict.authorities.some((r) => r.id === officeId)
+      ? officeId
+      : verdict.authorities[0].id;
+  const authority = getAuthority(authorityId);
+
+  const config = sendConfig(env);
+  const recipient = config ? chooseRecipient({ authority, register: REGISTER, env }) : null;
+  if (!config || !recipient) return jsonError(503, "not_configured");
+
+  if (!limiter.take(clientKey(request))) return jsonError(429, "busy");
+
+  const email = buildReportEmail({
+    verdict,
+    session: {
+      demand,
+      demand_name: cleanDemandName(parsed.data.demand_name),
+      date_iso: parsed.data.date_iso,
+    },
+    authority,
+  });
+
+  try {
+    await sender({
+      apiKey: config.apiKey,
+      from: config.from,
+      to: recipient.email,
+      subject: email.subject,
+      text: email.text,
+    });
+  } catch {
+    return jsonError(502, "send_failed");
+  }
+
+  return Response.json(
+    { sent: true, to: recipient.kind, authority_id: authorityId },
+    { headers: noStore },
+  );
+}
