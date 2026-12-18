@@ -40,6 +40,13 @@ See [`.env.example`](.env.example). All are server-side only.
 | `AI_PROVIDER` | Which model provider the server calls. Only `anthropic` is implemented. |
 | `AI_MODEL` | Model name for that provider. |
 | `AI_API_KEY` | The provider key. Never commit it. |
+| `REPORT_EMAIL_PROVIDER` | The email service that sends one-tap reports. Only `resend` is implemented. |
+| `REPORT_EMAIL_API_KEY` | The Resend API key. Secret: set it in Vercel only, never in the repo. |
+| `REPORT_EMAIL_FROM` | The sender shown on each report, e.g. `Levy Check <onboarding@resend.dev>`. |
+| `REPORT_EMAIL_TO` | The Levy Check inbox that receives every report and passes it to the office. |
+| `REPORT_SEND_TO_OFFICES` | Keep `false`. With `true`, a report goes straight to an office only if its email is confirmed (`verify: false`, with a source) and the register is not sample data; otherwise it still goes to `REPORT_EMAIL_TO`. |
+
+The **Send report** button shows only when `REPORT_EMAIL_PROVIDER`, `REPORT_EMAIL_API_KEY`, `REPORT_EMAIL_FROM` and `REPORT_EMAIL_TO` are all set; otherwise the Report screen keeps the copy, WhatsApp and email drafts. With Resend's test sender (`onboarding@resend.dev`), mail can only go to the Resend account owner's own address, so `REPORT_EMAIL_TO` must be that address until you verify your own domain in Resend.
 
 ## Deploy (Vercel)
 

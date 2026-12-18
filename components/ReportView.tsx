@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { getAiStatus } from "@/lib/ai-status";
 import { caseFieldsFromVerdict, saveCase, type DraftText } from "@/lib/cases";
 import { getBrowserSessionStore, type CheckSession } from "@/lib/check-session";
@@ -17,6 +25,13 @@ import {
   officeEmail,
   parseDraft,
 } from "@/lib/report";
+import {
+  REPORT_SEPARATOR,
+  buildReportDrafts,
+  isReportable,
+  reportRequestBody,
+} from "@/lib/report-email";
+import { getReportStatus, sendReport } from "@/lib/report-status";
 import { ChoiceButton } from "./ChoiceButton";
 import { DraftBox } from "./DraftBox";
 
@@ -24,6 +39,18 @@ import { DraftBox } from "./DraftBox";
 const subscribe = () => () => {};
 const readSession = () => getBrowserSessionStore().load();
 const readOnServer = () => undefined;
+
+// Online state from the browser; the server render assumes online.
+const subscribeOnline = (onChange: () => void) => {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+};
+const readOnline = () => navigator.onLine;
+const readOnlineOnServer = () => true;
 
 const CONTACT_KEYS = ["website", "phone", "email", "address", "portal"] as const;
 const DRAFT_LANGS: Language[] = ["en", "yo"];
@@ -66,24 +93,267 @@ export function ReportView() {
 
 function Report({ session, verdict }: { session: CheckSession; verdict: Verdict }) {
   const { t } = useI18n();
+  const reportable = isReportable(verdict.status);
+  // One-tap sending shows only when the server says it is set up.
+  const [canSend, setCanSend] = useState(false);
+  const [sentAndSaved, setSentAndSaved] = useState(false);
+
+  useEffect(() => {
+    if (!reportable) return;
+    let active = true;
+    void getReportStatus().then((available) => {
+      if (active) setCanSend(available);
+    });
+    return () => {
+      active = false;
+    };
+  }, [reportable]);
+
+  const calm = (
+    <p className="rounded-lg border-2 border-amber bg-white p-3 text-lg font-semibold">
+      {t("report.calm")}
+    </p>
+  );
+  const offices = (
+    <section aria-labelledby="offices-title" className="flex flex-col gap-3">
+      <h2 id="offices-title" className="text-xl font-bold">
+        {t("report.offices_title")}
+      </h2>
+      <ol className="flex flex-col gap-3" data-testid="offices">
+        {verdict.authorities.map((route, index) => (
+          <Office key={route.id} route={route} index={index} />
+        ))}
+      </ol>
+    </section>
+  );
+
+  if (!reportable || !canSend) {
+    // Sending is not set up: the screen as it was, with copy, WhatsApp and email.
+    return (
+      <Shell>
+        <h1 className="text-2xl font-bold">{t("report.title")}</h1>
+        {calm}
+        {offices}
+        <Drafts session={session} verdict={verdict} />
+      </Shell>
+    );
+  }
+
   return (
     <Shell>
       <h1 className="text-2xl font-bold">{t("report.title")}</h1>
-      <p className="rounded-lg border-2 border-amber bg-white p-3 text-lg font-semibold">
-        {t("report.calm")}
-      </p>
-      <section aria-labelledby="offices-title" className="flex flex-col gap-3">
-        <h2 id="offices-title" className="text-xl font-bold">
-          {t("report.offices_title")}
-        </h2>
-        <ol className="flex flex-col gap-3" data-testid="offices">
-          {verdict.authorities.map((route, index) => (
-            <Office key={route.id} route={route} index={index} />
-          ))}
-        </ol>
-      </section>
-      <Drafts session={session} verdict={verdict} />
+      <SendReport session={session} verdict={verdict} onSaved={() => setSentAndSaved(true)}>
+        {calm}
+      </SendReport>
+      <details className="group" data-testid="other-ways">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-lg border-2 border-teal bg-white px-4 py-3 text-lg font-bold text-teal [&::-webkit-details-marker]:hidden">
+          {t("report.other_ways")}
+          <svg
+            viewBox="0 0 24 24"
+            width="24"
+            height="24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            focusable="false"
+            className="shrink-0 transition-transform group-open:rotate-180"
+          >
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </summary>
+        <div className="flex flex-col gap-5 pt-5">
+          {offices}
+          <Drafts session={session} verdict={verdict} alreadySaved={sentAndSaved} showBack={false} />
+        </div>
+      </details>
+      <ButtonLink href="/result" secondary>
+        {t("report.back_result")}
+      </ButtonLink>
     </Shell>
+  );
+}
+
+type SendState =
+  | { phase: "idle" | "sending" | "busy" | "failed" }
+  | { phase: "sent"; to: "office" | "inbox"; authorityId: AuthorityId; saved: boolean };
+
+/**
+ * One-tap sending (top of the Report screen). The preview is built with the
+ * same code the server uses to build the email, so it is exactly what is sent.
+ */
+function SendReport({
+  session,
+  verdict,
+  onSaved,
+  children,
+}: {
+  session: CheckSession;
+  verdict: Verdict;
+  onSaved: () => void;
+  /** Shown under the button (and under the success panel), above the preview. */
+  children: ReactNode;
+}) {
+  const { lang, t } = useI18n();
+  const online = useSyncExternalStore(subscribeOnline, readOnline, readOnlineOnServer);
+  const [state, setState] = useState<SendState>({ phase: "idle" });
+  const busy = useRef(false);
+  const panel = useRef<HTMLElement>(null);
+
+  // The report goes to the first office on the route.
+  const officeId = verdict.authorities[0].id;
+  const drafts = useMemo(
+    () => buildReportDrafts({ verdict, session, authority: getAuthority(officeId) }),
+    [verdict, session, officeId],
+  );
+
+  useEffect(() => {
+    if (state.phase === "sent") panel.current?.focus();
+  }, [state.phase]);
+
+  const onSend = async () => {
+    if (busy.current || !online) return;
+    busy.current = true;
+    setState({ phase: "sending" });
+    const outcome = await sendReport(reportRequestBody(session, officeId));
+    busy.current = false;
+    if (outcome.kind !== "sent") {
+      setState({ phase: outcome.kind });
+      return;
+    }
+    const sentId =
+      outcome.authority_id !== null && verdict.authorities.some((r) => r.id === outcome.authority_id)
+        ? outcome.authority_id
+        : officeId;
+    // Save it in My Cases, with the same fields as the Save button.
+    const sentOffice = getAuthority(sentId);
+    const template = (l: Language) =>
+      buildComplaint({ verdict, session, authority: sentOffice, lang: l });
+    const saved = saveCase({
+      ...caseFieldsFromVerdict(verdict),
+      authority_ids: caseAuthorityIds(verdict.authorities, sentId),
+      demand_name: session.demand_name,
+      amount_ngn: session.demand.amount_ngn,
+      drafts: { en: template("en"), yo: template("yo") },
+    });
+    if (saved) onSaved();
+    setState({ phase: "sent", to: outcome.to, authorityId: sentId, saved: saved !== null });
+  };
+
+  if (state.phase === "sent") {
+    const office = getAuthority(state.authorityId);
+    const name = lang === "yo" ? office.name_yo : office.name_en;
+    return (
+      <>
+        <section
+          ref={panel}
+          tabIndex={-1}
+          role="status"
+          data-testid="report-sent"
+          className="flex flex-col gap-4 rounded-lg border-2 border-approved bg-[#ecfdf3] p-5"
+        >
+          <p className="flex items-center gap-3 text-2xl font-bold text-approved">
+            <CheckIcon />
+            {t("report.sent_title")}
+          </p>
+          <p className="text-lg">
+            {state.to === "inbox"
+              ? t("report.sent_inbox", { office: name })
+              : t("report.sent_office", { office: name })}
+          </p>
+          <p className="text-lg font-semibold">
+            {state.saved ? t("report.sent_saved") : t("report.save_failed")}
+          </p>
+          {state.saved && <ButtonLink href="/cases">{t("report.go_cases")}</ButtonLink>}
+          <ButtonLink href="/check" secondary>
+            {t("report.check_another")}
+          </ButtonLink>
+        </section>
+        {children}
+      </>
+    );
+  }
+
+  const sending = state.phase === "sending";
+  const order: Language[] = lang === "yo" ? ["yo", "en"] : ["en", "yo"];
+  return (
+    <>
+      <section aria-label={t("report.send")} className="flex flex-col gap-3">
+        <p className="text-lg font-semibold">{t("report.send_intro")}</p>
+        <button
+          type="button"
+          onClick={onSend}
+          disabled={!online || sending}
+          data-testid="send-report"
+          className="flex min-h-14 w-full items-center justify-center rounded-lg bg-teal px-4 py-3 text-xl font-bold text-white disabled:bg-grey"
+        >
+          {sending ? t("report.sending") : t("report.send")}
+        </button>
+        {!online ? (
+          <p role="status" className="text-lg font-semibold">
+            {t("report.send_offline")}
+          </p>
+        ) : state.phase === "busy" ? (
+          <p role="alert" className="text-lg font-semibold text-prohibited">
+            {t("report.send_busy")}
+          </p>
+        ) : state.phase === "failed" ? (
+          <p role="alert" className="text-lg font-semibold text-prohibited">
+            {t("report.send_failed")}
+          </p>
+        ) : null}
+      </section>
+      {children}
+      <section aria-labelledby="preview-title" className="flex flex-col gap-3">
+        <h2 id="preview-title" className="text-xl font-bold">
+          {t("report.preview_title")}
+        </h2>
+        <p className="text-base">{t("report.preview_langs")}</p>
+        <div
+          data-testid="report-preview"
+          className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4"
+        >
+          <p lang="en" className="text-base font-bold break-words">
+            {drafts.en.subject}
+          </p>
+          {order.map((l, index) => (
+            <Fragment key={l}>
+              {index > 0 && (
+                <p aria-hidden="true" className="text-base text-grey">
+                  {REPORT_SEPARATOR}
+                </p>
+              )}
+              <p lang={l} className="text-base break-words whitespace-pre-wrap">
+                {drafts[l].body}
+              </p>
+            </Fragment>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="36"
+      height="36"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className="shrink-0"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M7 12.5l3.5 3.5L17 9" />
+    </svg>
   );
 }
 
@@ -134,7 +404,18 @@ function Office({ route, index }: { route: Route; index: number }) {
 
 type AiDrafts = Partial<Record<string, DraftText>>;
 
-function Drafts({ session, verdict }: { session: CheckSession; verdict: Verdict }) {
+function Drafts({
+  session,
+  verdict,
+  alreadySaved = false,
+  showBack = true,
+}: {
+  session: CheckSession;
+  verdict: Verdict;
+  /** The report was sent and saved already: no second Save button. */
+  alreadySaved?: boolean;
+  showBack?: boolean;
+}) {
   const { lang, t } = useI18n();
   const [chosen, setChosen] = useState<AuthorityId | null>(null);
   const [aiDrafts, setAiDrafts] = useState<AiDrafts>({});
@@ -236,7 +517,7 @@ function Drafts({ session, verdict }: { session: CheckSession; verdict: Verdict 
         note={t("report.yo_check")}
         email={email}
       />
-      {saved === "saved" ? (
+      {saved === "saved" || alreadySaved ? (
         <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4">
           <p role="status" className="text-lg font-semibold">
             {t("report.saved")}
@@ -259,9 +540,11 @@ function Drafts({ session, verdict }: { session: CheckSession; verdict: Verdict 
           )}
         </>
       )}
-      <ButtonLink href="/result" secondary>
-        {t("report.back_result")}
-      </ButtonLink>
+      {showBack && (
+        <ButtonLink href="/result" secondary>
+          {t("report.back_result")}
+        </ButtonLink>
+      )}
     </section>
   );
 }
