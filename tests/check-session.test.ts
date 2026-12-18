@@ -4,14 +4,15 @@ import {
   buildPickDemand,
   createSession,
   createSessionStore,
-  DEMAND_KINDS_FOR_TRADE,
   parseAmount,
   parseSession,
+  PICK_KINDS,
   SESSION_STORAGE_KEY,
-  TRADES,
   type CheckSession,
   type SessionStorageLike,
 } from "@/lib/check-session";
+import { evaluate } from "@/lib/engine";
+import { REGISTER } from "@/lib/engine/data";
 import { DEMAND_KINDS } from "@/lib/engine/schema";
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -29,87 +30,38 @@ const blocked = (): SessionStorageLike => {
 
 function sampleSession(over: Partial<CheckSession> = {}): CheckSession {
   return createSession({
-    demand: buildPickDemand({
-      demand_kind: "daily_market_ticket",
-      collector_type: "lg_official",
-      amount_ngn: 200,
-      frequency: "per_day",
-      receipt: "yes",
-      place_type: "market",
-      lga: "Ilorin West",
-    }),
-    trade: "market_trader",
+    demand: buildPickDemand({ demand_kind: "daily_market_ticket", amount_ngn: 200 }),
+    trade: null,
     demand_name: null,
     now: new Date(2026, 11, 18, 10, 30),
     ...over,
   });
 }
 
-describe("trade to demand kinds (BRIEF 4.2)", () => {
-  const always = ["road_sticker", "checkpoint_levy", "other"];
-
-  it("covers every trade", () => {
-    expect(Object.keys(DEMAND_KINDS_FOR_TRADE).sort()).toEqual([...TRADES].sort());
-  });
-
-  it("follows the table, always plus road sticker, checkpoint and something else", () => {
-    expect(DEMAND_KINDS_FOR_TRADE.market_trader).toEqual([
+describe("Pick step 1: what were you asked to pay for?", () => {
+  it("lists every demand kind once, most common first, 'something else' last", () => {
+    expect(PICK_KINDS).toEqual([
       "daily_market_ticket",
       "shop_fee",
-      ...always,
-    ]);
-    expect(DEMAND_KINDS_FOR_TRADE.shop_owner).toEqual([
-      "shop_fee",
-      "property_rate",
-      "user_charge",
-      ...always,
-    ]);
-    expect(DEMAND_KINDS_FOR_TRADE.rider).toEqual([
       "transporter_ticket",
       "road_sticker",
       "checkpoint_levy",
+      "slaughter_slab_fee",
+      "property_rate",
+      "user_charge",
       "association_pit",
       "other",
     ]);
-    expect(DEMAND_KINDS_FOR_TRADE.bus_taxi).toEqual([
-      "transporter_ticket",
-      ...always,
-    ]);
-    expect(DEMAND_KINDS_FOR_TRADE.butcher).toEqual([
-      "slaughter_slab_fee",
-      "shop_fee",
-      "daily_market_ticket",
-      ...always,
-    ]);
-    expect(DEMAND_KINDS_FOR_TRADE.landlord).toEqual(["property_rate", ...always]);
-  });
-
-  it("gives 'other' every kind, ending with 'something else'", () => {
-    expect(DEMAND_KINDS_FOR_TRADE.other).toEqual([...DEMAND_KINDS]);
-    expect(DEMAND_KINDS_FOR_TRADE.other.at(-1)).toBe("other");
-  });
-
-  it("never repeats a kind", () => {
-    for (const kinds of Object.values(DEMAND_KINDS_FOR_TRADE)) {
-      expect(new Set(kinds).size).toBe(kinds.length);
-    }
+    expect([...PICK_KINDS].sort()).toEqual([...DEMAND_KINDS].sort());
   });
 });
 
 describe("pick demand and session", () => {
-  it("builds a Pick demand: source pick, confidence 1, nothing missing", () => {
-    const d = buildPickDemand({
-      demand_kind: "road_sticker",
-      collector_type: "union_association",
-      amount_ngn: 2000,
-      frequency: null,
-      receipt: null,
-      place_type: null,
-      lga: null,
-    });
+  it("builds a Pick demand from two answers: kind and amount, everything else null", () => {
+    const d = buildPickDemand({ demand_kind: "road_sticker", amount_ngn: 2000 });
     expect(d).toEqual({
       demand_kind: "road_sticker",
-      collector_type: "union_association",
+      collector_type: null,
       amount_ngn: 2000,
       frequency: null,
       receipt: null,
@@ -121,6 +73,12 @@ describe("pick demand and session", () => {
     });
   });
 
+  it("keeps a null amount when the user does not know it", () => {
+    const d = buildPickDemand({ demand_kind: "property_rate", amount_ngn: null });
+    expect(d.amount_ngn).toBeNull();
+    expect(d.missing_fields).toEqual([]);
+  });
+
   it("dates the session with the local day, YYYY-MM-DD", () => {
     const s = sampleSession({});
     expect(s.date_iso).toBe("2026-12-18");
@@ -129,22 +87,67 @@ describe("pick demand and session", () => {
 
   it("trims the demand name and stores an empty one as null", () => {
     const base = {
-      demand: buildPickDemand({
-        demand_kind: "other",
-        collector_type: "unknown_individual",
-        amount_ngn: 1500,
-        frequency: null,
-        receipt: null,
-        place_type: "market",
-        lga: null,
-      }),
-      trade: "market_trader" as const,
+      demand: buildPickDemand({ demand_kind: "other", amount_ngn: 1500 }),
+      trade: null,
       now: new Date(2026, 11, 18),
     };
     expect(createSession({ ...base, demand_name: "  security levy " }).demand_name).toBe(
       "security levy",
     );
     expect(createSession({ ...base, demand_name: "   " }).demand_name).toBeNull();
+  });
+});
+
+describe("two-question Pick demands through the engine (BRIEF 11 cases)", () => {
+  const check = (demand_kind: Parameters<typeof buildPickDemand>[0]["demand_kind"], amount_ngn: number | null) =>
+    evaluate(buildPickDemand({ demand_kind, amount_ngn }), REGISTER);
+  const offices = (v: ReturnType<typeof check>) => v.authorities.map((a) => a.id);
+
+  it("T01 daily market ticket N200: approved, L-DT", () => {
+    const v = check("daily_market_ticket", 200);
+    expect(v.status).toBe("APPROVED");
+    expect(v.rule?.id).toBe("L-DT");
+  });
+
+  it("T02 daily market ticket N1,000: amount differs; KW-IRS or LG if named, then Tax Ombud", () => {
+    const v = check("daily_market_ticket", 1000);
+    expect(v.status).toBe("AMOUNT_DIFFERS");
+    expect(offices(v)).toEqual(["A-KWIRS", "A-LG", "A-OMBUD"]);
+  });
+
+  it("T03 transport ticket N300: approved, L-TRANS", () => {
+    const v = check("transporter_ticket", 300);
+    expect(v.status).toBe("APPROVED");
+    expect(v.rule?.id).toBe("L-TRANS");
+  });
+
+  it("T04 road sticker N2,000: prohibited, B-STICK; Tax Ombud, Police, KW-IRS", () => {
+    const v = check("road_sticker", 2000);
+    expect(v.status).toBe("PROHIBITED");
+    expect(v.rule?.id).toBe("B-STICK");
+    expect(offices(v)).toEqual(["A-OMBUD", "A-POLICE", "A-KWIRS"]);
+  });
+
+  it("T05 checkpoint N500: prohibited, B-CHECK", () => {
+    const v = check("checkpoint_levy", 500);
+    expect(v.status).toBe("PROHIBITED");
+    expect(v.rule?.id).toBe("B-CHECK");
+  });
+
+  it("T06 income tax through a union, amount not known: prohibited, B-PIT", () => {
+    const v = check("association_pit", null);
+    expect(v.status).toBe("PROHIBITED");
+    expect(v.rule?.id).toBe("B-PIT");
+  });
+
+  it("T07 something else N1,500: not on the list", () => {
+    expect(check("other", 1500).status).toBe("NOT_ON_LIST");
+  });
+
+  it("T08 property rate, amount not known: approved, rate unknown; ask for the demand notice", () => {
+    const v = check("property_rate", null);
+    expect(v.status).toBe("APPROVED_RATE_UNKNOWN");
+    expect(v.flags).toContain("collector_unclear");
   });
 });
 
@@ -231,6 +234,11 @@ describe("parseSession", () => {
         missing_fields: ["demand_kind", "amount_ngn"],
       },
     };
+    expect(parseSession(JSON.stringify(s))).toEqual(s);
+  });
+
+  it("still reads a session saved before the two-question flow (with a trade)", () => {
+    const s: CheckSession = { ...sampleSession(), trade: "market_trader" };
     expect(parseSession(JSON.stringify(s))).toEqual(s);
   });
 

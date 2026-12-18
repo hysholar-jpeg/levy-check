@@ -6,41 +6,28 @@ import { startTransition, useEffect, useRef, useState, type ReactNode } from "re
 import {
   buildPickDemand,
   createSession,
-  DEMAND_KINDS_FOR_TRADE,
   getBrowserSessionStore,
-  KWARA_LGAS,
   parseAmount,
-  TRADES,
-  type Trade,
+  PICK_KINDS,
 } from "@/lib/check-session";
-import type {
-  CollectorType,
-  DemandKind,
-  Frequency,
-  PlaceType,
-  Receipt,
-} from "@/lib/engine/schema";
-import { COLLECTOR_TYPES, FREQUENCIES, PLACE_TYPES, RECEIPTS } from "@/lib/engine/vocab";
+import type { DemandKind } from "@/lib/engine/schema";
 import { formatNaira } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/provider";
 import { ChoiceButton } from "./ChoiceButton";
 
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 2;
 
-/** Pick flow (BRIEF 4.1 screen 2, 4.2): one question per screen. */
+/**
+ * Pick flow (BRIEF 4.1 screen 2): two short questions, one per screen.
+ * Step 1: what were you asked to pay for? Step 2: how much?
+ */
 export function CheckFlow() {
   const { t } = useI18n();
   const router = useRouter();
-  const [step, setStep] = useState(0);
-  const [trade, setTrade] = useState<Trade | null>(null);
+  const [step, setStep] = useState<0 | 1>(0);
   const [kind, setKind] = useState<DemandKind | null>(null);
   const [demandName, setDemandName] = useState("");
-  const [collector, setCollector] = useState<CollectorType | null>(null);
   const [amountText, setAmountText] = useState("");
-  const [frequency, setFrequency] = useState<Frequency | null>(null);
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const [place, setPlace] = useState<PlaceType | null>(null);
-  const [lga, setLga] = useState("");
 
   // Move focus to the new question so screen readers announce it.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -54,37 +41,24 @@ export function CheckFlow() {
     window.scrollTo(0, 0);
   }, [step]);
 
-  const chooseTrade = (value: Trade) => {
-    setTrade(value);
-    if (kind !== null && !DEMAND_KINDS_FOR_TRADE[value].includes(kind)) setKind(null);
-    setStep(1);
-  };
+  // "Something else" opens the name box under the list: bring it into view.
+  const otherBox = useRef<HTMLDivElement>(null);
 
   const chooseKind = (value: DemandKind) => {
     setKind(value);
-    // "Something else" shows the optional name box and a Next button.
-    if (value !== "other") setStep(2);
+    if (value === "other") {
+      requestAnimationFrame(() => otherBox.current?.scrollIntoView({ block: "nearest" }));
+      return;
+    }
+    setStep(1);
   };
 
-  const chooseCollector = (value: CollectorType) => {
-    setCollector(value);
-    setStep(3);
-  };
-
-  const submit = () => {
-    if (kind === null || collector === null) return;
-    const demand = buildPickDemand({
-      demand_kind: kind,
-      collector_type: collector,
-      amount_ngn: parseAmount(amountText),
-      frequency,
-      receipt,
-      place_type: place,
-      lga: lga === "" ? null : lga,
-    });
+  /** `amount` null means "I don't know the amount" (or the box was left empty). */
+  const submit = (amount: number | null) => {
+    if (kind === null) return;
     const session = createSession({
-      demand,
-      trade,
+      demand: buildPickDemand({ demand_kind: kind, amount_ngn: amount }),
+      trade: null,
       demand_name: kind === "other" ? demandName : null,
     });
     getBrowserSessionStore().save(session);
@@ -93,69 +67,44 @@ export function CheckFlow() {
     // demand" starts at step 1 without a flash.
     startTransition(() => {
       setStep(0);
-      setTrade(null);
       setKind(null);
       setDemandName("");
-      setCollector(null);
       setAmountText("");
-      setFrequency(null);
-      setReceipt(null);
-      setPlace(null);
-      setLga("");
       router.push("/result");
     });
   };
 
-  const questions = [
-    t("pick.q_trade"),
-    t("pick.q_kind"),
-    t("pick.q_collector"),
-    t("pick.q_details"),
-  ];
   const amount = parseAmount(amountText);
+  const backClass = "flex min-h-12 items-center rounded-lg px-2 text-lg font-semibold text-teal underline";
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 px-4 py-6">
       <div className="flex items-center justify-between gap-3">
         {step === 0 ? (
-          <Link
-            href="/"
-            className="flex min-h-12 items-center rounded-lg px-2 text-lg font-semibold text-teal underline"
-          >
+          <Link href="/" className={backClass}>
             <span aria-hidden="true">←</span> {t("pick.back")}
           </Link>
         ) : (
-          <button
-            type="button"
-            onClick={() => setStep(step - 1)}
-            className="flex min-h-12 items-center rounded-lg px-2 text-lg font-semibold text-teal underline"
-          >
+          <button type="button" onClick={() => setStep(0)} className={backClass}>
             <span aria-hidden="true">←</span> {t("pick.back")}
           </button>
         )}
         <ProgressDots step={step} label={t("pick.progress", { step: step + 1, total: TOTAL_STEPS })} />
       </div>
 
-      <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold text-navy outline-none">
-        {questions[step]}
+      <h1
+        id="pick-question"
+        ref={heading}
+        tabIndex={-1}
+        className="text-2xl font-bold text-navy outline-none"
+      >
+        {step === 0 ? t("pick.q_kind") : t("pick.q_amount")}
       </h1>
 
       {step === 0 && (
-        <ul className="flex flex-col gap-3">
-          {TRADES.map((value) => (
-            <li key={value}>
-              <ChoiceButton selected={trade === value} onClick={() => chooseTrade(value)}>
-                {t(`trade.${value}`)}
-              </ChoiceButton>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {step === 1 && trade !== null && (
         <>
           <ul className="flex flex-col gap-3">
-            {DEMAND_KINDS_FOR_TRADE[trade].map((value) => (
+            {PICK_KINDS.map((value) => (
               <li key={value}>
                 <ChoiceButton selected={kind === value} onClick={() => chooseKind(value)}>
                   {t(`kind.${value}`)}
@@ -164,7 +113,10 @@ export function CheckFlow() {
             ))}
           </ul>
           {kind === "other" && (
-            <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4">
+            <div
+              ref={otherBox}
+              className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4"
+            >
               <label htmlFor="demand-name" className="text-lg font-semibold">
                 {t("pick.other_name_label")}
               </label>
@@ -181,30 +133,21 @@ export function CheckFlow() {
                 onChange={(e) => setDemandName(e.target.value)}
                 className="min-h-12 rounded-lg border-2 border-line px-3 text-lg"
               />
-              <PrimaryButton onClick={() => setStep(2)}>{t("pick.next")}</PrimaryButton>
+              <PrimaryButton onClick={() => setStep(1)}>{t("pick.next")}</PrimaryButton>
             </div>
           )}
         </>
       )}
 
-      {step === 2 && (
-        <ul className="flex flex-col gap-3">
-          {COLLECTOR_TYPES.map((value) => (
-            <li key={value}>
-              <ChoiceButton selected={collector === value} onClick={() => chooseCollector(value)}>
-                {t(`collector.${value}`)}
-              </ChoiceButton>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {step === 3 && (
-        <div className="flex flex-col gap-6">
+      {step === 1 && (
+        <form
+          className="flex flex-col gap-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit(amount);
+          }}
+        >
           <div className="flex flex-col gap-2">
-            <label htmlFor="amount" className="text-lg font-semibold">
-              {t("pick.amount_label")}
-            </label>
             <p id="amount-hint" className="text-base text-grey">
               {t("pick.amount_hint")}
             </p>
@@ -219,75 +162,32 @@ export function CheckFlow() {
                 pattern="[0-9]*"
                 autoComplete="off"
                 value={amountText}
+                aria-labelledby="pick-question"
                 aria-describedby="amount-hint"
                 onChange={(e) => setAmountText(e.target.value.replace(/\D/g, "").slice(0, 12))}
-                className="min-h-12 w-full rounded-lg border-2 border-line px-3 text-lg"
+                className="min-h-14 w-full rounded-lg border-2 border-line px-3 text-xl"
               />
             </div>
-            {amount !== null && (
-              <p className="text-base text-grey" aria-live="polite">
-                {formatNaira(amount)}
-              </p>
-            )}
+            {/* Always in the page, so screen readers hear the first digits too. */}
+            <p className="min-h-7 text-lg font-semibold text-navy" aria-live="polite">
+              {amount !== null ? formatNaira(amount) : ""}
+            </p>
           </div>
 
-          <ButtonGroup label={t("pick.freq_label")} columns={2}>
-            {FREQUENCIES.map((value) => (
-              <ChoiceButton
-                key={value}
-                selected={frequency === value}
-                onClick={() => setFrequency(frequency === value ? null : value)}
-              >
-                {t(`freq.${value}`)}
-              </ChoiceButton>
-            ))}
-          </ButtonGroup>
-
-          <ButtonGroup label={t("pick.receipt_label")} columns={3}>
-            {RECEIPTS.map((value) => (
-              <ChoiceButton
-                key={value}
-                selected={receipt === value}
-                onClick={() => setReceipt(receipt === value ? null : value)}
-              >
-                {t(`receipt.${value}`)}
-              </ChoiceButton>
-            ))}
-          </ButtonGroup>
-
-          <ButtonGroup label={t("pick.place_label")} columns={2}>
-            {PLACE_TYPES.map((value) => (
-              <ChoiceButton
-                key={value}
-                selected={place === value}
-                onClick={() => setPlace(place === value ? null : value)}
-              >
-                {t(`place.${value}`)}
-              </ChoiceButton>
-            ))}
-          </ButtonGroup>
-
-          <div className="flex flex-col gap-2">
-            <label htmlFor="lga" className="text-lg font-semibold">
-              {t("pick.lga_label")}
-            </label>
-            <select
-              id="lga"
-              value={lga}
-              onChange={(e) => setLga(e.target.value)}
-              className="min-h-12 rounded-lg border-2 border-line bg-white px-3 text-lg"
-            >
-              <option value="">{t("pick.lga_none")}</option>
-              {KWARA_LGAS.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <PrimaryButton onClick={submit}>{t("pick.submit")}</PrimaryButton>
-        </div>
+          <button
+            type="submit"
+            className="min-h-14 w-full rounded-lg bg-teal px-4 py-3 text-lg font-bold text-white"
+          >
+            {t("pick.submit")}
+          </button>
+          <button
+            type="button"
+            onClick={() => submit(null)}
+            className="min-h-14 w-full rounded-lg border-2 border-teal bg-white px-4 py-3 text-lg font-bold text-teal"
+          >
+            {t("pick.unknown_amount")}
+          </button>
+        </form>
       )}
     </main>
   );
@@ -306,25 +206,6 @@ function ProgressDots({ step, label }: { step: number; label: string }) {
         ))}
       </ol>
     </div>
-  );
-}
-
-function ButtonGroup({
-  label,
-  columns,
-  children,
-}: {
-  label: string;
-  columns: 2 | 3;
-  children: ReactNode;
-}) {
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-lg font-semibold">{label}</legend>
-      <div className={`grid gap-3 ${columns === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
-        {children}
-      </div>
-    </fieldset>
   );
 }
 

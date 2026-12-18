@@ -20,16 +20,8 @@ import {
 import { looksLikeContact } from "@/lib/text";
 
 const t04 = createSession({
-  demand: buildPickDemand({
-    demand_kind: "road_sticker",
-    collector_type: "union_association",
-    amount_ngn: 2000,
-    frequency: null,
-    receipt: null,
-    place_type: null,
-    lga: null,
-  }),
-  trade: "rider",
+  demand: buildPickDemand({ demand_kind: "road_sticker", amount_ngn: 2000 }),
+  trade: null,
   demand_name: null,
   now: new Date("2026-12-18T10:00:00"),
 });

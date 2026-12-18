@@ -3,16 +3,15 @@
 // in, so it is unit-tested in Node. Kept in sessionStorage: it is gone when
 // the tab closes, and nothing is sent to a server.
 import type { Demand, DemandField, DemandSource } from "./engine";
-import type {
-  CollectorType,
-  DemandKind,
-  Frequency,
-  PlaceType,
-  Receipt,
-} from "./engine/schema";
+import type { DemandKind } from "./engine/schema";
 // Plain arrays, not schema.ts: keeps Zod out of the browser bundle.
 import { COLLECTOR_TYPES, DEMAND_KINDS, FREQUENCIES, PLACE_TYPES, RECEIPTS } from "./engine/vocab";
 
+/**
+ * Trades from the earlier Pick flow. Pick no longer asks for a trade, so new
+ * sessions have trade null; the list stays so a session saved before still
+ * reads, and complaint drafts can name a trade when one is known.
+ */
 export const TRADES = [
   "market_trader",
   "shop_owner",
@@ -36,73 +35,43 @@ export interface CheckSession {
 
 export const SESSION_STORAGE_KEY = "levycheck.session";
 
-/** Offered to every trade, after the trade's own kinds (BRIEF 4.2). */
-const ALWAYS: readonly DemandKind[] = ["road_sticker", "checkpoint_levy", "other"];
-
-const TRADE_TABLE: Record<Exclude<Trade, "other">, readonly DemandKind[]> = {
-  market_trader: ["daily_market_ticket", "shop_fee"],
-  shop_owner: ["shop_fee", "property_rate", "user_charge"],
-  rider: ["transporter_ticket", "road_sticker", "checkpoint_levy", "association_pit"],
-  bus_taxi: ["transporter_ticket", "road_sticker", "checkpoint_levy"],
-  butcher: ["slaughter_slab_fee", "shop_fee", "daily_market_ticket"],
-  landlord: ["property_rate"],
-};
-
-const withAlways = (kinds: readonly DemandKind[]): readonly DemandKind[] => [
-  ...new Set([...kinds, ...ALWAYS]),
+/**
+ * Pick step 1: every demand kind, most common first, "something else" last.
+ * Pick asks only two things (what for, how much) so it is quick to use.
+ */
+export const PICK_KINDS: readonly DemandKind[] = [
+  "daily_market_ticket",
+  "shop_fee",
+  "transporter_ticket",
+  "road_sticker",
+  "checkpoint_levy",
+  "slaughter_slab_fee",
+  "property_rate",
+  "user_charge",
+  "association_pit",
+  "other",
 ];
-
-/** Demand kinds offered in Pick step 2, by trade (BRIEF 4.2 table). */
-export const DEMAND_KINDS_FOR_TRADE: Record<Trade, readonly DemandKind[]> = {
-  market_trader: withAlways(TRADE_TABLE.market_trader),
-  shop_owner: withAlways(TRADE_TABLE.shop_owner),
-  rider: withAlways(TRADE_TABLE.rider),
-  bus_taxi: withAlways(TRADE_TABLE.bus_taxi),
-  butcher: withAlways(TRADE_TABLE.butcher),
-  landlord: withAlways(TRADE_TABLE.landlord),
-  other: DEMAND_KINDS,
-};
-
-/** Kwara's 16 Local Government Areas (BRIEF 4.2). */
-export const KWARA_LGAS = [
-  "Asa",
-  "Baruten",
-  "Edu",
-  "Ekiti",
-  "Ifelodun",
-  "Ilorin East",
-  "Ilorin South",
-  "Ilorin West",
-  "Irepodun",
-  "Isin",
-  "Kaiama",
-  "Moro",
-  "Offa",
-  "Oke Ero",
-  "Oyun",
-  "Patigi",
-] as const;
 
 export interface PickAnswers {
   demand_kind: DemandKind;
-  collector_type: CollectorType;
+  /** null when the user does not know it or left it empty. */
   amount_ngn: number | null;
-  frequency: Frequency | null;
-  receipt: Receipt | null;
-  place_type: PlaceType | null;
-  lga: string | null;
 }
 
-/** A Pick-path demand: the user chose every field, so confidence is 1. */
+/**
+ * A Pick-path demand. The user chose the kind, so confidence is 1. Pick does
+ * not ask who asked, how often, receipt or place: those are null, and the
+ * engine treats a null collector as unknown.
+ */
 export function buildPickDemand(a: PickAnswers): Demand {
   return {
     demand_kind: a.demand_kind,
     amount_ngn: a.amount_ngn,
-    frequency: a.frequency,
-    collector_type: a.collector_type,
-    place_type: a.place_type,
-    receipt: a.receipt,
-    lga: a.lga,
+    frequency: null,
+    collector_type: null,
+    place_type: null,
+    receipt: null,
+    lga: null,
     source: "pick",
     confidence: 1,
     missing_fields: [],
