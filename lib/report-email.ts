@@ -2,10 +2,12 @@
 // screen) and the server (POST /api/report), so the preview is exactly what is
 // sent. Pure module: no server-only import, no keys, no addresses of its own.
 //
-// The text is the template complaint (lib/complaint.ts) in English, then in
-// Yoruba, with the [your name] and [your phone number] lines replaced by one
-// line saying it was sent anonymously. Nothing else is added: no photo, no IP,
-// no trade, nothing that is not already in the template.
+// The email is the English template complaint (lib/complaint.ts) only, with
+// the [your name] and [your phone number] lines replaced by one line saying it
+// was sent anonymously, and without the "I can provide a photo" line (nobody
+// can send the photo). Nothing else is added: no photo, no IP, no trade,
+// nothing that is not already in the template. The Yoruba version of the same
+// draft is shown on the screen so the user can read it, but is never sent.
 //
 // No free text: a name the user typed for the demand is NEVER used. The
 // demand is described by the register rule name, or the generic words.
@@ -20,8 +22,6 @@ import type { AuthorityId, Demand, Status } from "./engine";
 import type { Authority, Register } from "./engine/schema";
 import { translate, type Language } from "./i18n";
 
-/** The line between the English and the Yoruba message. */
-export const REPORT_SEPARATOR = "----";
 export const MAX_SUBJECT_CHARS = 200;
 
 /** Only these verdicts can be sent (the others have nothing to report). */
@@ -74,7 +74,10 @@ function cleanSubject(subject: string): string {
     .slice(0, MAX_SUBJECT_CHARS);
 }
 
-/** The template draft with the two placeholder lines replaced by the anonymous line. */
+/**
+ * The template draft with the two placeholder lines replaced by the anonymous
+ * line, and the photo line (and the blank line after it) removed.
+ */
 function anonymousDraft(input: ReportEmailInput, lang: Language): ReportDraft {
   // Always null: the typed name is free text and never goes in the email.
   const session: ComplaintSession = {
@@ -85,9 +88,13 @@ function anonymousDraft(input: ReportEmailInput, lang: Language): ReportDraft {
   };
   const draft = buildComplaint({ verdict: input.verdict, session, authority: input.authority, lang });
   const anonymous = translate(lang, "complaint.anonymous");
-  const lines = draft.body
-    .split("\n")
-    .flatMap((line) => (line === NAME_PLACEHOLDER ? [anonymous] : line === PHONE_PLACEHOLDER ? [] : [line]));
+  const photo = translate(lang, "complaint.photo");
+  const template = draft.body.split("\n");
+  const photoAt = template.indexOf(photo);
+  if (photoAt !== -1) template.splice(photoAt, template[photoAt + 1] === "" ? 2 : 1);
+  const lines = template.flatMap((line) =>
+    line === NAME_PLACEHOLDER ? [anonymous] : line === PHONE_PLACEHOLDER ? [] : [line],
+  );
   if (!lines.includes(anonymous)) lines.push(anonymous);
   const body = lines
     .join("\n")
@@ -96,15 +103,18 @@ function anonymousDraft(input: ReportEmailInput, lang: Language): ReportDraft {
   return { subject: cleanSubject(draft.subject), body };
 }
 
-/** The English and Yoruba parts of the report, each with its own subject. */
+/**
+ * The anonymous draft in English and in Yoruba. Only English is sent; the
+ * Yoruba one is shown on the screen so the user can read what is sent.
+ */
 export function buildReportDrafts(input: ReportEmailInput): Record<Language, ReportDraft> {
   return { en: anonymousDraft(input, "en"), yo: anonymousDraft(input, "yo") };
 }
 
-/** The email: English subject; English body, a ---- line, then the Yoruba body. */
+/** The email: the English anonymous draft only (subject and body). */
 export function buildReportEmail(input: ReportEmailInput): ReportEmail {
-  const { en, yo } = buildReportDrafts(input);
-  return { subject: en.subject, text: `${en.body}\n\n${REPORT_SEPARATOR}\n\n${yo.body}` };
+  const en = anonymousDraft(input, "en");
+  return { subject: en.subject, text: en.body };
 }
 
 /** What the browser posts: the demand, the date and the office. Never the typed name. */

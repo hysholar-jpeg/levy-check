@@ -8,7 +8,6 @@ import type { Authority, Register } from "@/lib/engine/schema";
 import en from "@/lib/i18n/en.json";
 import yo from "@/lib/i18n/yo.json";
 import {
-  REPORT_SEPARATOR,
   buildReportDrafts,
   buildReportEmail,
   chooseRecipient,
@@ -53,19 +52,21 @@ describe("buildReportEmail", () => {
     expect(email.subject).not.toContain("[");
   });
 
-  it("says in English and in Yoruba that it was sent anonymously", () => {
+  it("says in English that it was sent anonymously", () => {
     expect(email.text).toContain(en["complaint.anonymous"]);
-    expect(email.text).toContain(yo["complaint.anonymous"]);
     expect(en["complaint.anonymous"]).toBe(
       "Sent anonymously through Levy Check. Levy Check does not collect the sender's name or phone number.",
     );
   });
 
-  it("is the English body, a ---- line, then the Yoruba body", () => {
+  it("is the English anonymous draft only: no ---- line and no Yoruba", () => {
     const drafts = buildReportDrafts({ verdict: t04Verdict, session: t04Session, authority: ombud });
-    expect(email.text).toBe(`${drafts.en.body}\n\n${REPORT_SEPARATOR}\n\n${drafts.yo.body}`);
-    expect(REPORT_SEPARATOR).toBe("----");
-    expect(email.subject).toBe(drafts.en.subject);
+    expect(email).toEqual({ subject: drafts.en.subject, text: drafts.en.body });
+    expect(email.text).not.toContain("----");
+    expect(email.text).not.toContain(yo["complaint.anonymous"]);
+    expect(email.text).not.toContain(drafts.yo.body);
+    expect(email.text).not.toContain("Ìlànà");
+    expect(email.text).not.toContain(ombud.name_yo);
 
     // The template with the placeholder lines swapped for the anonymous line.
     for (const lang of ["en", "yo"] as const) {
@@ -82,13 +83,36 @@ describe("buildReportEmail", () => {
     }
   });
 
-  it("cites B-STICK and its source for the T04 demand, in both languages", () => {
+  it("cites B-STICK and its source for the T04 demand, once, in English", () => {
     expect(email.text).toContain("Rule B-STICK");
-    expect(email.text).toContain("Ìlànà B-STICK");
-    expect(email.text.split(BSTICK.source_title).length - 1).toBe(2);
+    expect(email.text.split(BSTICK.source_title).length - 1).toBe(1);
     expect(email.text).toContain(ombud.name_en);
-    expect(email.text).toContain(ombud.name_yo);
     expect(email.text).toContain("2,000");
+  });
+
+  it("never offers a photo of the ticket (nobody can send it), in either language", () => {
+    const fromPhoto = { ...t04Demand, source: "photo" as const, confidence: 0.9 };
+    const verdict = evaluate(fromPhoto, REGISTER);
+    const session = { demand: fromPhoto, date_iso: "2026-12-18" };
+    // The template the user sends themselves still has the photo line.
+    const template = buildComplaint({
+      verdict,
+      session: { ...session, trade: null, demand_name: null },
+      authority: ombud,
+      lang: "en",
+    });
+    expect(template.body).toContain(en["complaint.photo"]);
+
+    const photoEmail = buildReportEmail({ verdict, session, authority: ombud });
+    expect(photoEmail.text).not.toContain(en["complaint.photo"]);
+    expect(photoEmail.text.toLowerCase()).not.toContain("photo");
+    expect(photoEmail.text).not.toMatch(/\n\n\n/);
+    expect(photoEmail.text).toContain(`${en["complaint.thanks"]}\n${en["complaint.anonymous"]}`);
+
+    const drafts = buildReportDrafts({ verdict, session, authority: ombud });
+    expect(drafts.yo.body).not.toContain(yo["complaint.photo"]);
+    expect(drafts.yo.body).not.toMatch(/\n\n\n/);
+    expect(photoEmail.text).toBe(drafts.en.body);
   });
 
   it("never includes the trade, even when the session has one", () => {

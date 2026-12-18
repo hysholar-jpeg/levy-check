@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  Fragment,
   useEffect,
   useMemo,
   useRef,
@@ -26,8 +25,8 @@ import {
   parseDraft,
 } from "@/lib/report";
 import {
-  REPORT_SEPARATOR,
   buildReportDrafts,
+  buildReportEmail,
   isReportable,
   reportRequestBody,
 } from "@/lib/report-email";
@@ -204,10 +203,16 @@ function SendReport({
 
   // The report goes to the first office on the route.
   const officeId = verdict.authorities[0].id;
-  const drafts = useMemo(
-    () => buildReportDrafts({ verdict, session, authority: getAuthority(officeId) }),
-    [verdict, session, officeId],
-  );
+  // Built with exactly the inputs the server uses (no typed name), so the
+  // preview is the text that is sent. The Yoruba draft is shown, never sent.
+  const preview = useMemo(() => {
+    const input = {
+      verdict,
+      session: { demand: session.demand, date_iso: session.date_iso },
+      authority: getAuthority(officeId),
+    };
+    return { email: buildReportEmail(input), yo: buildReportDrafts(input).yo };
+  }, [verdict, session, officeId]);
 
   useEffect(() => {
     if (state.phase === "sent") panel.current?.focus();
@@ -277,7 +282,6 @@ function SendReport({
   }
 
   const sending = state.phase === "sending";
-  const order: Language[] = lang === "yo" ? ["yo", "en"] : ["en", "yo"];
   return (
     <>
       <section aria-label={t("report.send")} className="flex flex-col gap-3">
@@ -310,28 +314,31 @@ function SendReport({
         <h2 id="preview-title" className="text-xl font-bold">
           {t("report.preview_title")}
         </h2>
-        <p className="text-base">{t("report.preview_langs")}</p>
         <div
           data-testid="report-preview"
+          lang="en"
           className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4"
         >
-          <p lang="en" className="text-base font-bold break-words">
-            {drafts.en.subject}
-          </p>
-          {order.map((l, index) => (
-            <Fragment key={l}>
-              {index > 0 && (
-                <p aria-hidden="true" className="text-base text-grey">
-                  {REPORT_SEPARATOR}
-                </p>
-              )}
-              <p lang={l} className="text-base break-words whitespace-pre-wrap">
-                {drafts[l].body}
-              </p>
-            </Fragment>
-          ))}
+          <p className="text-base font-bold break-words">{preview.email.subject}</p>
+          <p className="text-base break-words whitespace-pre-wrap">{preview.email.text}</p>
         </div>
       </section>
+      {lang === "yo" && (
+        <section aria-labelledby="preview-yo-title" className="flex flex-col gap-3">
+          <h2 id="preview-yo-title" className="text-xl font-bold">
+            {t("report.preview_yo_title")}
+          </h2>
+          <div
+            data-testid="report-preview-yo"
+            lang="yo"
+            className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4"
+          >
+            <p className="text-base font-bold break-words">{preview.yo.subject}</p>
+            <p className="text-base break-words whitespace-pre-wrap">{preview.yo.body}</p>
+          </div>
+          <p className="text-base font-semibold text-amber">{t("report.yo_check")}</p>
+        </section>
+      )}
     </>
   );
 }
