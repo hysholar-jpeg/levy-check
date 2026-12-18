@@ -4,28 +4,50 @@
 const CACHE = "levycheck-v1";
 const SHELL = ["/", "/check", "/result", "/about", "/scan", "/report", "/cases"];
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    (async () => {
-      const cache = await caches.open(CACHE);
-      for (const path of SHELL) {
-        try {
-          const res = await fetch(path, { cache: "no-store" });
-          if (!res.ok) continue;
-          await cache.put(path, res.clone());
-          // Also cache the scripts and styles each page needs.
-          const html = await res.text();
-          const assets = [...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)].map((m) => m[1]);
-          await Promise.all(
-            [...new Set(assets)].map((url) => cache.add(url).catch(() => undefined)),
-          );
-        } catch {
-          // Offline or page missing: skip it.
-        }
+/** fetch with a time limit, so one slow request cannot block the install. */
+async function fetchWithTimeout(url, ms = 5000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { cache: "no-store", signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function precache() {
+  const cache = await caches.open(CACHE);
+  const assets = new Set();
+  await Promise.all(
+    SHELL.map(async (path) => {
+      try {
+        const res = await fetchWithTimeout(path);
+        // Always read the body: an unread response can hold a connection open.
+        const html = await res.text();
+        if (!res.ok) return;
+        await cache.put(path, new Response(html, { headers: res.headers }));
+        for (const m of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)) assets.add(m[1]);
+      } catch {
+        // Offline, slow or missing page: skip it.
       }
-      await self.skipWaiting();
-    })(),
+    }),
   );
+  await Promise.all(
+    [...assets].map(async (url) => {
+      try {
+        const res = await fetchWithTimeout(url);
+        if (res.ok) await cache.put(url, res);
+        else await res.arrayBuffer();
+      } catch {
+        // Skip this file; it is cached later when the page loads it.
+      }
+    }),
+  );
+}
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil(precache());
 });
 
 self.addEventListener("activate", (event) => {
