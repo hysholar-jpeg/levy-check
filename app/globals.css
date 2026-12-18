@@ -31,3 +31,8 @@ body {
   outline: 3px solid var(--color-teal);
   outline-offset: 2px;
 }
+
+/* Teal on navy is under 3:1; use white inside the dark top bar. */
+.bg-navy :focus-visible {
+  outline-color: #fff;
+}

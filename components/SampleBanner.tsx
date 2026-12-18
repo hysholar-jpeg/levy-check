@@ -15,7 +15,7 @@ export function SampleBanner() {
       </span>
       <p>
         <strong className="font-bold uppercase tracking-wide text-amber">
-          {t("banner.sample_label")}
+          {t("banner.sample_label")}:
         </strong>{" "}
         {t("banner.sample_text")}
       </p>
