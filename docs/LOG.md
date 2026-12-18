@@ -49,6 +49,21 @@ What the agent did:
 How I tested it: `npm test`: first run, 1 of 69 failed (with no missing fields listed, a low-confidence photo asked only "what for" and not "how much"); fixed, then 73 of 73 passed with the seed-data tests. `npx tsc --noEmit` and `npm run lint` pass.
 Commits: 055430f, 050dae2.
 
+## Phases 2, 3 and 4 (first wave): built by two agents in parallel
+Prompt: none from the human beyond "do all your work now". The agent ran a workflow with two build agents, each in its own git worktree and branch, with written briefs: `wave1-ui` (Phase 2 screens) and `wave1-server` (the non-screen parts of Phases 3 and 4).
+What the agents did:
+- `wave1-ui`: the check-session hand-off (`lib/check-session.ts`, tested first), naira formatting, home buttons, the Pick flow at `/check` (one question per screen, progress dots, Back) and the result screen at `/result` (status banner with icon and text, why, source link, register version and date, SAMPLE badge, flags and notes, unsure questions, what to do now, report or how to pay, disclaimer). 116 new strings in English and Yoruba.
+- `wave1-server`: Anthropic provider (`lib/providers/anthropic.ts`, plain fetch, tested with a mocked fetch only), A1 extraction schema and mapping (`lib/extract.ts`), `/api/extract` (size limits, rate limit, user text wrapped as data, 503 when AI is off), browser photo downscaling (`lib/image.ts`), template complaint and escalation drafts in English and Yoruba (`lib/complaint.ts`), `/api/complaint` (AI draft checked for length, placeholders and no invented contacts, else 503 so the template is used), My Cases storage (`lib/cases.ts`). Fixture tests for T09, T10, T11, T12, T13, T15, T16.
+What went wrong and what the agent fixed:
+- The UI agent found that importing the vocabulary from `lib/engine/schema.ts` put Zod (113 KB) into the `/check` and `/result` pages. It moved the arrays to `lib/engine/vocab.ts`; no browser page ships Zod now.
+- The UI agent found that "Check another demand" reopened the Pick flow at step 4 with old answers (Next.js keeps visited pages alive). Fixed.
+- The server agent added an optional `receipt_stated` field to the A1 schema, because the BRIEF's schema has no receipt field but T11 needs "dem no give me receipt" to give the no_receipt flag.
+- On merge, the two agents' English and Yoruba files conflicted (both added keys at the same place). The agent merged them key by key; no key had two different values.
+- The two agents had used different codes for riders and drivers (`rider` vs `keke_okada_rider`). The agent aligned the complaint code with the Pick flow.
+How it was tested: each agent ran `npm test`, lint, typecheck and build in its own branch (91 and 126 tests). The UI agent drove T01, T02, T04, T07 and T08 through the real screens at 375px in headless Chromium, checked the Yoruba switch, 48px targets, 16px text and no horizontal scroll. After the merge on `main`: 144 tests, lint, typecheck and build pass.
+Not tested: the Anthropic provider against the real API (no key in this session); photo downscaling in a real browser.
+Commits: wave1-ui 98810d7 to 870b204; wave1-server 6a35e5e to d2f3e16; merge and fixes up to c81d312.
+
 ## Decisions
 - The Build Pack (`docs/BRIEF.md`) is the source of truth, chosen by the human over the earlier starter brief.
 - The human asked for all phases in one go with a 1-hour deadline, so phases are built back to back, with parallel agents where the work does not overlap.
@@ -58,6 +73,13 @@ Commits: 055430f, 050dae2.
 - A NOT_ON_LIST verdict cites the sources of the levy list it was checked against, so every verdict except UNSURE carries a citation from the register.
 - The Public Complaints Commission is added to the report list when an official (KW-IRS or LG) did not give a receipt, for verdicts that lead to a report.
 - When the collector is "not sure", the first offices are "KW-IRS or the Local Government revenue office, whichever is named on the ticket", then the Tax Ombud.
+- Step 4 of the Pick flow: only trade, demand kind and collector are required; frequency, receipt, place and LGA are optional (unanswered means unknown).
+- The rule id (for example "Rule L-DT") is shown next to the rule name so testers can match results to the register.
+- Offices are listed on the Report screen, not the result screen (BRIEF 4.1).
+- Complaint drafts never quote register amounts, because they are SAMPLE placeholders; they only say the amount is different.
+- "I can provide a photo of the ticket" appears in a draft only when the check started from a photo.
+- An AI draft is also rejected if it contains an email, link or phone-like number, or leaves out the source title.
+- Recommended runtime model in `.env.example` is the provider default from the claude-api skill; the human may choose a cheaper, faster one.
 - With low confidence and no specific missing fields, the follow-up questions are "what was it for" and "how much"; a photo also gets "retake the photo".
 - Font: system sans-serif instead of Figtree, so the first page loads no font file on slow data (BRIEF 9 allows either).
 - Data files in Phase 0 are empty but schema-checked, with `last_checked: null` because nothing has been checked yet. The nine rules, five offices and a real `last_checked` date come in Phase 1. From then on the UI must show the date.
