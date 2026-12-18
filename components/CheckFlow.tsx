@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   buildPickDemand,
   createSession,
@@ -31,6 +31,20 @@ export function CheckFlow() {
   const [kind, setKind] = useState<DemandKind | null>(null);
   const [demandName, setDemandName] = useState("");
   const [amountText, setAmountText] = useState("");
+
+  // Next.js keeps this page alive but hidden after the user leaves /check
+  // (Cache Components hides it with React Activity), so the answers would
+  // still be there on return. Activity runs Effect cleanups when it hides the
+  // page: clear the answers then, for every way out (header link, Back link,
+  // browser Back, "See the answer"). Coming back always starts at step 1, empty.
+  useLayoutEffect(() => {
+    return () => {
+      setStep(0);
+      setKind(null);
+      setDemandName("");
+      setAmountText("");
+    };
+  }, []);
 
   // Move focus to the new question so screen readers announce it.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -65,16 +79,8 @@ export function CheckFlow() {
       demand_name: typedDemandName(kind, demandName),
     });
     getBrowserSessionStore().save(session);
-    // Next.js keeps this page alive (hidden) after leaving it. Clear the
-    // answers in the same transition as the navigation, so "Check another
-    // demand" starts at step 1 without a flash.
-    startTransition(() => {
-      setStep(0);
-      setKind(null);
-      setDemandName("");
-      setAmountText("");
-      router.push("/result");
-    });
+    // The answers are cleared when the page hides (see above).
+    router.push("/result");
   };
 
   const amount = parseAmount(amountText);
