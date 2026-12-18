@@ -78,6 +78,16 @@ export function buildPickDemand(a: PickAnswers): Demand {
   };
 }
 
+/**
+ * The name the user typed for "something else", trimmed. null for any other
+ * kind or an empty box: then the kind's own label is shown.
+ */
+export function typedDemandName(kind: DemandKind, demandName: string): string | null {
+  if (kind !== "other") return null;
+  const name = demandName.trim();
+  return name === "" ? null : name;
+}
+
 /** A frequency the register actually knows. */
 export type KnownFrequency = Exclude<Frequency, "unknown">;
 

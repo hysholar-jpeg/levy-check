@@ -6,6 +6,7 @@ import {
   createSessionStore,
   listFrequencyFor,
   parseAmount,
+  typedDemandName,
   parseSession,
   PICK_KINDS,
   SESSION_STORAGE_KEY,
@@ -54,6 +55,21 @@ describe("Pick step 1: what were you asked to pay for?", () => {
       "other",
     ]);
     expect([...PICK_KINDS].sort()).toEqual([...DEMAND_KINDS].sort());
+  });
+});
+
+describe("Pick step 2: 'For:' shows what was chosen", () => {
+  it("uses the typed name for 'something else', trimmed", () => {
+    expect(typedDemandName("other", "  security levy ")).toBe("security levy");
+  });
+
+  it("falls back to the kind label when nothing was typed", () => {
+    expect(typedDemandName("other", "")).toBeNull();
+    expect(typedDemandName("other", "   ")).toBeNull();
+  });
+
+  it("ignores a name left over from 'something else' when another kind is chosen", () => {
+    expect(typedDemandName("shop_fee", "security levy")).toBeNull();
   });
 });
 
