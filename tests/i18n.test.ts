@@ -25,6 +25,27 @@ describe("i18n dictionaries", () => {
   });
 });
 
+describe("privacy text", () => {
+  it("never claims that nothing is sent, now that Send report can email a report", () => {
+    for (const [key, value] of Object.entries(en)) {
+      expect(value, key).not.toMatch(/nothing (is )?sent/i);
+    }
+    expect(yo["cases.local"]).not.toContain("A kò fi nǹkan kan ránṣẹ́ sí wa");
+  });
+
+  it("says what Send report emails, and that nothing is kept on our server, in both languages", () => {
+    for (const key of ["cases.local", "about.data_server"] as const) {
+      expect(en[key], key).toContain(
+        "If you tap Send report, the report is emailed to the Levy Check reports desk without your name or phone number.",
+      );
+      expect(en[key], key).toContain("Nothing is kept on our server. There are no accounts.");
+      expect(yo[key], key).toContain(yo["report.send"]);
+      expect(yo[key], key).toContain("Kò sí àkáǹtì.");
+    }
+    expect(en["cases.local"]).toMatch(/^Your cases are stored only on this phone\./);
+  });
+});
+
 describe("translate and interpolate", () => {
   it("returns the string for the chosen language", () => {
     expect(translate("en", "app.tagline")).toBe("Know before you pay.");

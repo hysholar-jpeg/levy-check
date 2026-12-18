@@ -16,7 +16,7 @@ Built for the Kwara AI Summit 2.0 Hackathon (Govern track). The full spec is in 
 - **How to pay or where to report.** The Report screen lists the offices to contact in order, with only verified contact details, and a ready-to-send message in English and Yoruba (copy, WhatsApp, email).
 - **My Cases** keeps saved reports on this phone only, with a follow-up date and an escalation message.
 - **Verdicts come from fixed rules in code** (`lib/engine`) using the list in `data/register.json`. AI never decides whether a levy is legal; it only reads a photo or message into fields and drafts the message.
-- **No accounts, no sign-in.** Nothing about you is stored on a server. Photos are shrunk in the browser, used once, and never stored.
+- **No accounts, no sign-in.** Nothing is kept on our server. If you tap **Send report**, the report is emailed to the Levy Check reports desk without your name or phone number. Photos are shrunk in the browser, used once, and never stored.
 
 ## Run it
 
