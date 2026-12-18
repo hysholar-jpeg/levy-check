@@ -1,10 +1,12 @@
-// Resend email provider for one-tap reports (POST /api/report). Server side
-// only. Calls the Resend HTTP API with fetch; no SDK. It never logs the body,
-// the key or the addresses, and its errors carry only a short code.
+// Brevo email provider for one-tap reports (POST /api/report). Server side
+// only. Calls the Brevo transactional email API with fetch; no SDK. It never
+// logs the body, the key or the addresses, and its errors carry only a short code.
 import "server-only";
 
-export const RESEND_URL = "https://api.resend.com/emails";
+export const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
 export const SEND_TIMEOUT_MS = 10_000;
+/** The sender name shown on every report. */
+export const SENDER_NAME = "Levy Check";
 
 export type SendErrorCode = "timeout" | "provider_error";
 
@@ -20,14 +22,16 @@ export class SendError extends Error {
 
 export interface SendEmailInput {
   apiKey: string;
-  /** e.g. "Levy Check <onboarding@resend.dev>" */
+  /** A plain email address: the sender verified in Brevo. */
   from: string;
   to: string;
   subject: string;
   text: string;
+  /** Where replies go. Left out of the request when not given. */
+  replyTo?: string | null;
 }
 
-/** Send one plain-text email. Resolves with the provider's id on a 2xx answer. */
+/** Send one plain-text email. Resolves with Brevo's messageId (or "") on any 2xx answer. */
 export async function sendEmail(
   input: SendEmailInput,
   fetchImpl: typeof fetch = fetch,
@@ -37,17 +41,19 @@ export async function sendEmail(
   try {
     let res: Response;
     try {
-      res = await fetchImpl(RESEND_URL, {
+      res = await fetchImpl(BREVO_URL, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${input.apiKey}`,
+          "api-key": input.apiKey,
           "content-type": "application/json",
+          accept: "application/json",
         },
         body: JSON.stringify({
-          from: input.from,
-          to: [input.to],
+          sender: { name: SENDER_NAME, email: input.from },
+          to: [{ email: input.to }],
           subject: input.subject,
-          text: input.text,
+          textContent: input.text,
+          ...(input.replyTo ? { replyTo: { email: input.replyTo } } : {}),
         }),
         signal: controller.signal,
       });
@@ -55,9 +61,9 @@ export async function sendEmail(
       throw new SendError(controller.signal.aborted ? "timeout" : "provider_error");
     }
     if (!res.ok) throw new SendError("provider_error");
-    // The email is accepted on a 2xx answer, even if the reply has no id.
-    const data = (await res.json().catch(() => null)) as { id?: unknown } | null;
-    return { id: typeof data?.id === "string" ? data.id : "" };
+    // The email is accepted on a 2xx answer, even if the reply has no messageId.
+    const data = (await res.json().catch(() => null)) as { messageId?: unknown } | null;
+    return { id: typeof data?.messageId === "string" ? data.messageId : "" };
   } finally {
     clearTimeout(timer);
   }

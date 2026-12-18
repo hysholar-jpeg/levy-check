@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPickDemand } from "@/lib/check-session";
 import { evaluate, type Demand } from "@/lib/engine";
 import { REGISTER, getAuthority } from "@/lib/engine/data";
-import type { SendEmailInput } from "@/lib/providers/resend";
-import { SendError } from "@/lib/providers/resend";
+import type { SendEmailInput } from "@/lib/providers/brevo";
+import { SendError } from "@/lib/providers/brevo";
 import { buildReportEmail } from "@/lib/report-email";
 import {
   handleReport,
@@ -17,11 +17,11 @@ import { createRateLimiter } from "@/lib/server/rate-limit";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 
-const KEY = "re_test_secret_key";
-const FROM = "Levy Check <onboarding@resend.dev>";
+const KEY = "xkeysib-test-secret-key";
+const FROM = "sender@levycheck.example";
 const INBOX = "reports-inbox@example.org";
 const env = {
-  REPORT_EMAIL_PROVIDER: "resend",
+  REPORT_EMAIL_PROVIDER: "brevo",
   REPORT_EMAIL_API_KEY: KEY,
   REPORT_EMAIL_FROM: FROM,
   REPORT_EMAIL_TO: INBOX,
@@ -62,17 +62,23 @@ beforeEach(() => reportLimiter.reset());
 afterEach(() => vi.unstubAllEnvs());
 
 describe("isReportSendingAvailable", () => {
-  it("is true with provider resend, key, from and an inbox", () => {
+  it("is true with provider brevo (any letter case), key, a sender email and an inbox", () => {
     expect(isReportSendingAvailable(env)).toBe(true);
-    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: " Resend " })).toBe(true);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: " Brevo " })).toBe(true);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: "BREVO" })).toBe(true);
   });
 
   it("is false when any part is missing or wrong", () => {
     expect(isReportSendingAvailable({})).toBe(false);
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: "" })).toBe(false);
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: "smtp" })).toBe(false);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: "sendgrid" })).toBe(false);
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_API_KEY: "" })).toBe(false);
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_FROM: " " })).toBe(false);
+    // The sender is a plain email address (the sender verified in Brevo).
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_FROM: "not-an-email" })).toBe(false);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_FROM: `Levy Check <${FROM}>` })).toBe(false);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_FROM: ` ${FROM} ` })).toBe(true);
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_TO: undefined })).toBe(false);
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_TO: "not-an-email" })).toBe(false);
   });
@@ -100,7 +106,7 @@ describe("GET /api/report", () => {
     const text = await res.text();
     expect(JSON.parse(text)).toEqual({ available: true });
     expect(res.headers.get("cache-control")).toBe("no-store");
-    for (const secret of [KEY, INBOX, "onboarding@resend.dev", "resend"]) {
+    for (const secret of [KEY, INBOX, FROM, "brevo"]) {
       expect(text).not.toContain(secret);
     }
   });
@@ -239,8 +245,12 @@ describe("POST /api/report", () => {
       {},
       { ...env, REPORT_EMAIL_PROVIDER: "" },
       { ...env, REPORT_EMAIL_API_KEY: "" },
+      { ...env, REPORT_EMAIL_PROVIDER: "smtp" },
       { ...env, REPORT_EMAIL_FROM: "" },
+      { ...env, REPORT_EMAIL_FROM: "Levy Check" },
       { ...env, REPORT_EMAIL_TO: "" },
+      { ...env, REPORT_EMAIL_TO: "not-an-email" },
+      { ...env, REPORT_EMAIL_TO: "", REPORT_SEND_TO_OFFICES: "true" },
     ]) {
       const res = await handleReport(post(body()), { env: partial, sender });
       expect(res.status).toBe(503);

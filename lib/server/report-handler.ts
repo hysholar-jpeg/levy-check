@@ -9,14 +9,15 @@ import "server-only";
 import { z } from "zod";
 import { isDemand } from "../check-session";
 import { evaluate, type AuthorityId, type Demand } from "../engine";
-import { AUTHORITIES, REGISTER, getAuthority } from "../engine/data";
-import { sendEmail, type SendEmailInput } from "../providers/resend";
+import { REGISTER, getAuthority } from "../engine/data";
+import { sendEmail, type SendEmailInput } from "../providers/brevo";
 import {
   MAX_DEMAND_NAME_CHARS,
   buildReportEmail,
   chooseRecipient,
   cleanDemandName,
   isReportable,
+  looksLikeEmail,
 } from "../report-email";
 import {
   clientKey,
@@ -74,21 +75,26 @@ function copyDemand(d: Demand): Demand {
 
 type Env = Record<string, string | undefined>;
 
-/** Provider, key and sender address, or null when sending is not set up. */
-function sendConfig(env: Env): { apiKey: string; from: string } | null {
+/**
+ * Provider, key, sender and inbox, or null when sending is not set up. All
+ * four are needed: REPORT_EMAIL_PROVIDER "brevo" (any letter case), a key,
+ * REPORT_EMAIL_FROM as a plain email address (the sender verified in Brevo)
+ * and REPORT_EMAIL_TO as the Levy Check inbox.
+ */
+function sendConfig(env: Env): { apiKey: string; from: string; inbox: string } | null {
   const provider = env.REPORT_EMAIL_PROVIDER?.trim().toLowerCase();
   const apiKey = env.REPORT_EMAIL_API_KEY?.trim();
   const from = env.REPORT_EMAIL_FROM?.trim();
-  if (provider !== "resend" || !apiKey || !from) return null;
-  return { apiKey, from };
+  const inbox = env.REPORT_EMAIL_TO?.trim();
+  if (provider !== "brevo" || !apiKey || !looksLikeEmail(from) || !looksLikeEmail(inbox)) {
+    return null;
+  }
+  return { apiKey, from, inbox };
 }
 
-/** True when a report could be sent for at least one office. */
+/** True when sending is set up. Says only true or false: never a setting. */
 export function isReportSendingAvailable(env: Env = process.env): boolean {
-  if (!sendConfig(env)) return false;
-  return AUTHORITIES.authorities.some(
-    (authority) => chooseRecipient({ authority, register: REGISTER, env }) !== null,
-  );
+  return sendConfig(env) !== null;
 }
 
 export type Sender = (input: SendEmailInput) => Promise<{ id: string }>;
