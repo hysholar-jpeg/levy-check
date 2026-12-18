@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPickDemand } from "@/lib/check-session";
 import { evaluate, type Demand } from "@/lib/engine";
 import { REGISTER, getAuthority } from "@/lib/engine/data";
+import type { Authority, Register } from "@/lib/engine/schema";
 import type { SendEmailInput } from "@/lib/providers/brevo";
 import { SendError } from "@/lib/providers/brevo";
 import { buildReportEmail } from "@/lib/report-email";
@@ -136,10 +137,55 @@ describe("POST /api/report", () => {
       text: expected.text,
     });
     expect(sent[0].text).toContain("B-STICK");
+    // Sent to the reports desk itself: no reply-to.
+    expect(sent[0]).not.toHaveProperty("replyTo");
     // The answer to the browser never carries the key or an address.
     const text = JSON.stringify(json);
     expect(text).not.toContain(KEY);
     expect(text).not.toContain(INBOX);
+  });
+
+  it("to an office: its confirmed email, with REPORT_EMAIL_TO as reply-to", async () => {
+    // Only possible with a real (not sample) register and a confirmed office email.
+    const realRegister: Register = {
+      ...REGISTER,
+      version: "1.0.0",
+      rules: REGISTER.rules.map((r) => ({ ...r, is_sample: false })),
+    };
+    const confirmed = (id: Parameters<typeof getAuthority>[0]): Authority => {
+      const a = getAuthority(id);
+      return {
+        ...a,
+        contacts: {
+          ...a.contacts,
+          email: { value: "office@example.gov.ng", verify: false, source: "Official site" },
+        },
+      };
+    };
+    const sent: SendEmailInput[] = [];
+    const res = await handleReport(post(body()), {
+      env: { ...env, REPORT_SEND_TO_OFFICES: "true" },
+      sender: fakeSender(sent),
+      data: { register: realRegister, getAuthority: confirmed },
+    });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toEqual({ sent: true, to: "office", authority_id: "A-OMBUD" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("office@example.gov.ng");
+    expect(sent[0].replyTo).toBe(INBOX);
+    expect(sent[0].from).toBe(FROM);
+    expect(JSON.stringify(json)).not.toContain(INBOX);
+
+    // Offices switched off: the inbox, and no reply-to.
+    const inbox: SendEmailInput[] = [];
+    await handleReport(post(body()), {
+      env,
+      sender: fakeSender(inbox),
+      data: { register: realRegister, getAuthority: confirmed },
+    });
+    expect(inbox[0].to).toBe(INBOX);
+    expect(inbox[0]).not.toHaveProperty("replyTo");
   });
 
   it("addresses the chosen office when it is on the route, else the first office", async () => {

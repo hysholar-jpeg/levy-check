@@ -1,5 +1,5 @@
 // /api/report: one-tap sending of a report by email. Kept out of the route
-// file so tests can pass a fake sender, env and limiter.
+// file so tests can pass a fake sender, env, limiters and data.
 //
 // The server trusts nothing but the demand itself: it re-runs the engine,
 // picks the office from the verdict, builds the email with the same code as
@@ -9,6 +9,7 @@ import "server-only";
 import { z } from "zod";
 import { isDemand } from "../check-session";
 import { evaluate, type AuthorityId, type Demand } from "../engine";
+import type { Authority, Register } from "../engine/schema";
 import { REGISTER, getAuthority } from "../engine/data";
 import { sendEmail, type SendEmailInput } from "../providers/brevo";
 import { buildReportEmail, chooseRecipient, isReportable, looksLikeEmail } from "../report-email";
@@ -96,6 +97,8 @@ export interface ReportDeps {
   env?: Env;
   sender?: Sender;
   limiter?: RateLimiter;
+  /** The register and offices. Tests only: the app always uses data/*.json. */
+  data?: { register: Register; getAuthority: (id: AuthorityId) => Authority };
 }
 
 const noStore = { "cache-control": "no-store" };
@@ -104,6 +107,8 @@ export async function handleReport(request: Request, deps: ReportDeps = {}) {
   const env = deps.env ?? process.env;
   const sender = deps.sender ?? ((input: SendEmailInput) => sendEmail(input));
   const limiter = deps.limiter ?? reportLimiter;
+  const register = deps.data?.register ?? REGISTER;
+  const authorityById = deps.data?.getAuthority ?? getAuthority;
 
   const raw = await readJsonBody(request, MAX_BODY_BYTES);
   if (!raw.ok) return raw.error === "too_large" ? jsonError(413, "too_large") : jsonError(400, "bad_request");
@@ -112,7 +117,7 @@ export async function handleReport(request: Request, deps: ReportDeps = {}) {
 
   // The verdict comes from the engine here, never from the client.
   const demand = copyDemand(parsed.data.demand as Demand);
-  const verdict = evaluate(demand, REGISTER);
+  const verdict = evaluate(demand, register);
   if (!isReportable(verdict.status) || verdict.authorities.length === 0) {
     return jsonError(400, "not_reportable");
   }
@@ -122,10 +127,10 @@ export async function handleReport(request: Request, deps: ReportDeps = {}) {
     officeId !== undefined && verdict.authorities.some((r) => r.id === officeId)
       ? officeId
       : verdict.authorities[0].id;
-  const authority = getAuthority(authorityId);
+  const authority = authorityById(authorityId);
 
   const config = sendConfig(env);
-  const recipient = config ? chooseRecipient({ authority, register: REGISTER, env }) : null;
+  const recipient = config ? chooseRecipient({ authority, register, env }) : null;
   if (!config || !recipient) return jsonError(503, "not_configured");
 
   if (!limiter.take(clientKey(request))) return jsonError(429, "busy");
@@ -143,6 +148,9 @@ export async function handleReport(request: Request, deps: ReportDeps = {}) {
       to: recipient.email,
       subject: email.subject,
       text: email.text,
+      // An office can reply to the Levy Check reports desk. The desk itself
+      // gets no reply-to.
+      ...(recipient.kind === "office" ? { replyTo: config.inbox } : {}),
     });
   } catch {
     return jsonError(502, "send_failed");
