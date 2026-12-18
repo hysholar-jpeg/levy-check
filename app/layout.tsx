@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { ServiceWorker } from "@/components/ServiceWorker";
 import { TopBar } from "@/components/TopBar";
 import { translate } from "@/lib/i18n";
 import { LanguageProvider } from "@/lib/i18n/provider";
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           <TopBar />
           {children}
         </LanguageProvider>
+        <ServiceWorker />
       </body>
     </html>
   );
