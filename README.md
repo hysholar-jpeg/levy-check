@@ -33,6 +33,13 @@ See [`.env.example`](.env.example). All are server-side only.
 | `AI_MODEL` | Model name for that provider. |
 | `AI_API_KEY` | The provider key. Never commit it. |
 
+## Deploy (Vercel)
+
+1. Push this repo to GitHub.
+2. In Vercel: Add New, then Project, then import the repo. Vercel detects Next.js; keep the default build settings.
+3. Under Environment Variables, set `AI_DISABLED` to `true`. Leave `AI_PROVIDER`, `AI_MODEL` and `AI_API_KEY` unset until the provider is confirmed.
+4. Deploy, open the URL on a phone, switch the language, reload: the language should be kept.
+
 ## Stack
 
 Next.js (App Router) with TypeScript strict, Tailwind CSS, Zod and Vitest. The verdict engine and data will run in the browser; AI calls go through `lib/ai.ts` on the server only.
