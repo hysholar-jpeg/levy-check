@@ -39,8 +39,26 @@ Decision by the human: "Use the Build Pack", and keep the useful extra rules fro
 What the agent changed: merged the GitHub history into the local repo with no force push, keeping the Build Pack `AGENTS.md` and `docs/BRIEF.md` (the starter versions stay in history at e386047). Added four rules from the starter `AGENTS.md`: step-by-step explanations, only verified reporting channels, stop and ask on conflicts, and honest results.
 Commits: 77ba72a (merge), then the AGENTS.md and log commit.
 
+## Phase 1: register and verdict engine
+Prompt: "do all your work now without waiting for my approval i need everyting ready in 1 hour. give me a prompt for claude extension to the vercel work and supabase if needs". The human authorised building all remaining phases without stopping between them. The agent gave a Claude in Chrome prompt for the Vercel deploy, said Supabase is not needed (no accounts, no server storage), and started Phase 1.
+What the agent did:
+- `data/register.json`: the nine seed rules from BRIEF 6.2. SAMPLE amounts (200, 5,000, 500, 300) have `is_sample: true`; L-PROP and L-USER have no amount (`null`). Every rule has `verify: true`. Sources and URLs are only the ones listed in BRIEF section 16 (NBA Ilorin, Nairametrics, Ilorin.info). How-to-pay text says only "pay against an official receipt; channels to be confirmed".
+- `data/authorities.json`: the five offices from BRIEF 6.3. Only KW-IRS has values (helpdesk email and address from a directory listing, the self-service portal), all with `verify: true` and a named source. Every other contact is `null` with `verify: true`.
+- `tests/engine.test.ts` written first (T01 to T08, the engine parts of T09, T11, T12, T13, precedence rules, routing, citations, register checks). It failed because the engine did not exist.
+- `lib/engine/index.ts`: `evaluate(demand, register)` with rules in BRIEF 5.2 order (low confidence or no demand kind, then prohibition, then levy match and amount/frequency comparison), the three flags, notes, next steps and the routing table in 5.4.
+How I tested it: `npm test`: first run, 1 of 69 failed (with no missing fields listed, a low-confidence photo asked only "what for" and not "how much"); fixed, then 73 of 73 passed with the seed-data tests. `npx tsc --noEmit` and `npm run lint` pass.
+Commits: 055430f, 050dae2.
+
 ## Decisions
 - The Build Pack (`docs/BRIEF.md`) is the source of truth, chosen by the human over the earlier starter brief.
+- The human asked for all phases in one go with a 1-hour deadline, so phases are built back to back, with parallel agents where the work does not overlap.
+- Supabase is not used: the BRIEF has no accounts and no server storage (My Cases lives in the browser). The optional anonymous counter (stretch) is skipped.
+- AI provider: none was named, so the adapter gets an Anthropic provider, switched off by default (`AI_DISABLED=true`). Without a key, everything except photo/text reading works.
+- `collector_not_authorised` is only raised for a known collector type. "Not sure" or missing means unclear, not unauthorised.
+- A NOT_ON_LIST verdict cites the sources of the levy list it was checked against, so every verdict except UNSURE carries a citation from the register.
+- The Public Complaints Commission is added to the report list when an official (KW-IRS or LG) did not give a receipt, for verdicts that lead to a report.
+- When the collector is "not sure", the first offices are "KW-IRS or the Local Government revenue office, whichever is named on the ticket", then the Tax Ombud.
+- With low confidence and no specific missing fields, the follow-up questions are "what was it for" and "how much"; a photo also gets "retake the photo".
 - Font: system sans-serif instead of Figtree, so the first page loads no font file on slow data (BRIEF 9 allows either).
 - Data files in Phase 0 are empty but schema-checked, with `last_checked: null` because nothing has been checked yet. The nine rules, five offices and a real `last_checked` date come in Phase 1. From then on the UI must show the date.
 - In `register.json`, the BRIEF's "n/a" for prohibitions is stored as `null` (amount, frequency, how to pay) and `[]` (collectors). A levy whose frequency is not known uses `"unknown"`.
