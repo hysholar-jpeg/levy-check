@@ -77,7 +77,7 @@ export interface AiConfig {
   hasKey: boolean;
 }
 
-/** AI is off unless AI_DISABLED is exactly "false". */
+/** AI is off unless AI_DISABLED is "false" (any letter case, spaces trimmed). */
 export function getAiConfig(env: Env = process.env): AiConfig {
   return {
     disabled: env.AI_DISABLED?.trim().toLowerCase() !== "false",
@@ -104,7 +104,7 @@ export function isAiAvailable(deps: GenerateDeps = {}): boolean {
     config.hasKey &&
     config.model !== null &&
     config.provider !== null &&
-    config.provider in providers
+    Object.hasOwn(providers, config.provider)
   );
 }
 
@@ -126,8 +126,11 @@ export async function generateJSON<T>(
   if (!config.provider || !config.model || !config.hasKey) {
     throw new AiUnavailableError("not_configured");
   }
+  // Own keys only: "constructor" or "toString" must not count as a provider.
+  if (!Object.hasOwn(providers, config.provider)) {
+    throw new AiUnavailableError("provider_not_supported");
+  }
   const provider = providers[config.provider];
-  if (!provider) throw new AiUnavailableError("provider_not_supported");
 
   const apiKey = env.AI_API_KEY!.trim();
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -139,6 +142,7 @@ export async function generateJSON<T>(
       apiKey,
       timeoutMs,
     });
+    if (typeof raw !== "string") continue;
     const parsed = input.schema.safeParse(parseJsonLoose(raw));
     if (parsed.success) return parsed.data;
   }
@@ -153,8 +157,9 @@ async function callWithTimeout(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      controller.abort();
+      // Reject first: abort listeners run synchronously and must not win the race.
       reject(new AiUnavailableError("timeout"));
+      controller.abort();
     }, req.timeoutMs);
   });
   try {
@@ -172,10 +177,15 @@ async function callWithTimeout(
   }
 }
 
-/** Accept bare JSON or JSON wrapped in a ```json fence. */
+/** Accept bare JSON, or a whole answer wrapped in a ```json fence. */
 function parseJsonLoose(raw: string): unknown {
-  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const text = (fenced ? fenced[1] : raw).trim();
+  const bare = tryParse(raw.trim());
+  if (bare !== undefined) return bare;
+  const fenced = raw.match(/^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/i);
+  return fenced ? tryParse(fenced[1]) : undefined;
+}
+
+function tryParse(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {

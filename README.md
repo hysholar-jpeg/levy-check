@@ -28,7 +28,7 @@ See [`.env.example`](.env.example). All are server-side only.
 
 | Name | Meaning |
 |---|---|
-| `AI_DISABLED` | AI is off unless this is exactly `false`. Default: off. |
+| `AI_DISABLED` | AI is off unless this is `false` (any letter case). Default: off. |
 | `AI_PROVIDER` | Which model provider the server calls (to be confirmed). |
 | `AI_MODEL` | Model name for that provider. |
 | `AI_API_KEY` | The provider key. Never commit it. |

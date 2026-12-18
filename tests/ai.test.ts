@@ -30,7 +30,7 @@ async function codeOf(p: Promise<unknown>) {
 }
 
 describe("getAiConfig", () => {
-  it("treats AI as disabled unless AI_DISABLED is exactly false", () => {
+  it("treats AI as disabled unless AI_DISABLED is false (any letter case)", () => {
     expect(getAiConfig({}).disabled).toBe(true);
     expect(getAiConfig({ AI_DISABLED: "true" }).disabled).toBe(true);
     expect(getAiConfig({ AI_DISABLED: "no" }).disabled).toBe(true);
@@ -107,5 +107,49 @@ describe("generateJSON", () => {
     expect(await codeOf(generateJSON(input, { env: enabledEnv, providers: { fake } }))).toBe(
       "provider_error",
     );
+  });
+
+  it("reports a timeout even when the provider rejects as soon as it is aborted", async () => {
+    const fake: Provider = ({ signal }) =>
+      new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+    expect(
+      await codeOf(generateJSON(input, { env: enabledEnv, providers: { fake }, timeoutMs: 20 })),
+    ).toBe("timeout");
+  });
+
+  it("treats a non-string provider answer as invalid output, not a crash", async () => {
+    const fake = (async () => null) as unknown as Provider;
+    expect(await codeOf(generateJSON(input, { env: enabledEnv, providers: { fake } }))).toBe(
+      "invalid_output",
+    );
+  });
+
+  it("ignores AI_PROVIDER names inherited from Object.prototype", async () => {
+    for (const name of ["constructor", "toString", "__proto__"]) {
+      const env = { ...enabledEnv, AI_PROVIDER: name };
+      expect(isAiAvailable({ env, providers: {} }), name).toBe(false);
+      expect(await codeOf(generateJSON(input, { env, providers: {} })), name).toBe(
+        "provider_not_supported",
+      );
+    }
+  });
+
+  it("accepts bare JSON even when a string inside it contains a code fence", async () => {
+    const answer = JSON.stringify({ ok: true, note: "```pay now```" });
+    const fake: Provider = async () => answer;
+    const loose = generateJSON(
+      { ...input, schema: z.object({ ok: z.boolean(), note: z.string() }) },
+      { env: enabledEnv, providers: { fake } },
+    );
+    await expect(loose).resolves.toEqual({ ok: true, note: "```pay now```" });
+  });
+
+  it("accepts a fenced answer tagged JSON in any letter case", async () => {
+    const fake: Provider = async () => '```JSON\n{"ok": true}\n```';
+    await expect(
+      generateJSON(input, { env: enabledEnv, providers: { fake } }),
+    ).resolves.toEqual({ ok: true });
   });
 });
