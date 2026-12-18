@@ -40,3 +40,36 @@ describe("data files", () => {
     expect(Authorities.safeParse(bad).success).toBe(false);
   });
 });
+
+describe("seed data (BRIEF 6.2 and 6.3)", () => {
+  it("authorities.json has the five offices used by the routing table", () => {
+    const parsed = Authorities.parse(authorities);
+    expect(parsed.authorities.map((a) => a.id).sort()).toEqual(
+      ["A-KWIRS", "A-LG", "A-OMBUD", "A-PCC", "A-POLICE"].sort(),
+    );
+  });
+
+  it("every contact value is flagged for verification (none confirmed yet)", () => {
+    const parsed = Authorities.parse(authorities);
+    for (const a of parsed.authorities) {
+      for (const [kind, c] of Object.entries(a.contacts)) {
+        expect(c.verify, `${a.id}.${kind}`).toBe(true);
+      }
+    }
+  });
+
+  it("no phone number, Tax Ombud or PCC contact is filled in (none are in the BRIEF)", () => {
+    const parsed = Authorities.parse(authorities);
+    for (const a of parsed.authorities) {
+      expect(a.contacts.phone.value, a.id).toBeNull();
+      if (a.id !== "A-KWIRS") {
+        for (const c of Object.values(a.contacts)) expect(c.value, a.id).toBeNull();
+      }
+    }
+  });
+
+  it("both files carry a real last_checked date", () => {
+    expect(Register.parse(register).last_checked).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(Authorities.parse(authorities).last_checked).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});

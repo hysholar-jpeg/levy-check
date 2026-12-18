@@ -1,5 +1,98 @@
 {
-  "version": "0.0.0-empty",
-  "last_checked": null,
-  "authorities": []
+  "version": "0.1.0",
+  "last_checked": "2026-12-18",
+  "authorities": [
+    {
+      "id": "A-KWIRS",
+      "name_en": "Kwara State Internal Revenue Service (KW-IRS)",
+      "name_yo": "Ilé-iṣẹ́ Owó-wiwọlé Ìpínlẹ̀ Kwara (KW-IRS)",
+      "handles_en": "State taxes, levies and charges it collects. Confirming or disputing a demand.",
+      "handles_yo": "Owó-orí, owó àti ìsanwó tí ìpínlẹ̀ ń gbà. Ìmúdájú tàbí àtakò sí ìbéèrè owó.",
+      "contacts": {
+        "website": { "value": null, "verify": true, "source": null },
+        "phone": { "value": null, "verify": true, "source": null },
+        "email": {
+          "value": "helpdesk@kw-irs.com",
+          "verify": true,
+          "source": "Business directory listing (finelib.com); weak source, verify before use"
+        },
+        "address": {
+          "value": "27 Ahmadu Bello Way, GRA, Ilorin",
+          "verify": true,
+          "source": "Business directory listing (finelib.com); weak source, verify before use"
+        },
+        "portal": {
+          "value": "selfservice.kwirs.com",
+          "verify": true,
+          "source": "KW-IRS statement reported by Ilorin.info (2024)"
+        }
+      },
+      "note_en": "The self-service portal is for individual annual tax returns, not for paying market tickets.",
+      "note_yo": "Ojú-òpó self-service wà fún ìforúkọsílẹ̀ owó-orí ọdọọdún ẹnìkọ̀ọ̀kan, kì í ṣe fún sísan tíkẹ́ẹ̀tì ọjà."
+    },
+    {
+      "id": "A-OMBUD",
+      "name_en": "Office of the Tax Ombud (federal)",
+      "name_yo": "Ọ́fíìsì Tax Ombud (ti ìjọba àpapọ̀)",
+      "handles_en": "Complaints about taxes, levies and regulatory charges, including demands by non-state actors. Free.",
+      "handles_yo": "Ẹ̀sùn nípa owó-orí, owó àti ìsanwó, pẹ̀lú ìbéèrè owó láti ọ̀dọ̀ àwọn tí kì í ṣe ìjọba. Ọ̀fẹ́ ni.",
+      "contacts": {
+        "website": { "value": null, "verify": true, "source": null },
+        "phone": { "value": null, "verify": true, "source": null },
+        "email": { "value": null, "verify": true, "source": null },
+        "address": { "value": null, "verify": true, "source": null },
+        "portal": { "value": null, "verify": true, "source": null }
+      },
+      "note_en": "Reported to have a website, call centre and case portal. We have not confirmed the details yet.",
+      "note_yo": "Wọ́n ní ó ní ojú-òpó ayélujára, ibi ìpè àti ojú-òpó ẹ̀sùn. A kò tíì fìdí àwọn àlàyé rẹ̀ múlẹ̀."
+    },
+    {
+      "id": "A-LG",
+      "name_en": "Local Government revenue office (your LGA)",
+      "name_yo": "Ọ́fíìsì owó-wiwọlé Ìjọba Ìbílẹ̀ (ti agbègbè rẹ)",
+      "handles_en": "Market and local levies.",
+      "handles_yo": "Owó ọjà àti owó ìbílẹ̀.",
+      "contacts": {
+        "website": { "value": null, "verify": true, "source": null },
+        "phone": { "value": null, "verify": true, "source": null },
+        "email": { "value": null, "verify": true, "source": null },
+        "address": { "value": null, "verify": true, "source": null },
+        "portal": { "value": null, "verify": true, "source": null }
+      },
+      "note_en": "Visit the Local Government secretariat and ask for the revenue office or the treasurer.",
+      "note_yo": "Lọ sí sẹ́kírétéríà Ìjọba Ìbílẹ̀ kí o béèrè fún ọ́fíìsì owó-wiwọlé tàbí akápò."
+    },
+    {
+      "id": "A-PCC",
+      "name_en": "Public Complaints Commission, Kwara State office",
+      "name_yo": "Àjọ Ẹ̀sùn Aráàlú (Public Complaints Commission), ọ́fíìsì Ìpínlẹ̀ Kwara",
+      "handles_en": "Poor treatment by public officials, such as refusing to give a receipt.",
+      "handles_yo": "Ìwà àìtọ́ láti ọ̀dọ̀ òṣìṣẹ́ ìjọba, bí kíkọ̀ láti fúnni ní rìsíìtì.",
+      "contacts": {
+        "website": { "value": null, "verify": true, "source": null },
+        "phone": { "value": null, "verify": true, "source": null },
+        "email": { "value": null, "verify": true, "source": null },
+        "address": { "value": null, "verify": true, "source": null },
+        "portal": { "value": null, "verify": true, "source": null }
+      },
+      "note_en": null,
+      "note_yo": null
+    },
+    {
+      "id": "A-POLICE",
+      "name_en": "Nigeria Police Force (non-emergency)",
+      "name_yo": "Ọlọ́pàá Nàìjíríà (kì í ṣe pàjáwìrì)",
+      "handles_en": "Collection at roadblocks or by non-state actors, and threats.",
+      "handles_yo": "Gbígba owó ní ìdènà ọ̀nà tàbí láti ọ̀dọ̀ àwọn tí kì í ṣe ìjọba, àti ìhalẹ̀mọ́ni.",
+      "contacts": {
+        "website": { "value": null, "verify": true, "source": null },
+        "phone": { "value": null, "verify": true, "source": null },
+        "email": { "value": null, "verify": true, "source": null },
+        "address": { "value": null, "verify": true, "source": null },
+        "portal": { "value": null, "verify": true, "source": null }
+      },
+      "note_en": "If you are in danger, call the emergency line. Do not confront anyone.",
+      "note_yo": "Bí ẹ̀mí rẹ bá wà nínú ewu, pe nọ́ńbà pàjáwìrì. Má ṣe kọjú ìjà sí ẹnikẹ́ni."
+    }
+  ]
 }
