@@ -1,0 +1,10 @@
+{
+  "app.name": "Levy Check",
+  "app.tagline": "Know before you pay.",
+  "nav.home": "Levy Check home page",
+  "lang.label": "Language",
+  "lang.en": "English",
+  "lang.yo": "Yorùbá",
+  "banner.sample_label": "Sample data",
+  "banner.sample_text": "Amounts are placeholders until the official list is loaded."
+}
