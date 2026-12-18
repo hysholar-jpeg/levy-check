@@ -3,7 +3,7 @@
 // in, so it is unit-tested in Node. Kept in sessionStorage: it is gone when
 // the tab closes, and nothing is sent to a server.
 import type { Demand, DemandField, DemandSource } from "./engine";
-import type { DemandKind } from "./engine/schema";
+import type { DemandKind, Frequency, Register } from "./engine/schema";
 // Plain arrays, not schema.ts: keeps Zod out of the browser bundle.
 import { COLLECTOR_TYPES, DEMAND_KINDS, FREQUENCIES, PLACE_TYPES, RECEIPTS } from "./engine/vocab";
 
@@ -76,6 +76,24 @@ export function buildPickDemand(a: PickAnswers): Demand {
     confidence: 1,
     missing_fields: [],
   };
+}
+
+/** A frequency the register actually knows. */
+export type KnownFrequency = Exclude<Frequency, "unknown">;
+
+/**
+ * Pick step 2 hint: how often our list says this kind is paid. Picks the rule
+ * the way the engine does (a prohibition for the kind wins over a levy).
+ * null for "something else", a banned collection, no rule, or an unknown
+ * frequency: then the hint is not shown.
+ */
+export function listFrequencyFor(kind: DemandKind, register: Register): KnownFrequency | null {
+  if (kind === "other") return null;
+  const rules = register.rules.filter((r) => r.demand_kind === kind);
+  if (rules.some((r) => r.type === "prohibition")) return null;
+  const levy = rules.find((r) => r.type === "levy");
+  if (!levy || levy.frequency === null || levy.frequency === "unknown") return null;
+  return levy.frequency;
 }
 
 /** Local calendar day as YYYY-MM-DD. */

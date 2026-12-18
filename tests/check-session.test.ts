@@ -4,6 +4,7 @@ import {
   buildPickDemand,
   createSession,
   createSessionStore,
+  listFrequencyFor,
   parseAmount,
   parseSession,
   PICK_KINDS,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/check-session";
 import { evaluate } from "@/lib/engine";
 import { REGISTER } from "@/lib/engine/data";
-import { DEMAND_KINDS } from "@/lib/engine/schema";
+import { DEMAND_KINDS, type Register, type RegisterRule } from "@/lib/engine/schema";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -53,6 +54,49 @@ describe("Pick step 1: what were you asked to pay for?", () => {
       "other",
     ]);
     expect([...PICK_KINDS].sort()).toEqual([...DEMAND_KINDS].sort());
+  });
+});
+
+describe("Pick step 2: how often our list says it is paid", () => {
+  it("gives the frequency of the matching levy in the register", () => {
+    expect(listFrequencyFor("daily_market_ticket", REGISTER)).toBe("per_day");
+    expect(listFrequencyFor("shop_fee", REGISTER)).toBe("per_year");
+    expect(listFrequencyFor("slaughter_slab_fee", REGISTER)).toBe("once");
+    expect(listFrequencyFor("transporter_ticket", REGISTER)).toBe("per_day");
+  });
+
+  it("property rate follows the register (L-PROP)", () => {
+    const rule = REGISTER.rules.find((r) => r.id === "L-PROP");
+    const listed = rule?.type === "levy" && rule.frequency !== "unknown" ? rule.frequency : null;
+    expect(listFrequencyFor("property_rate", REGISTER)).toBe(listed);
+  });
+
+  it("no hint when the frequency is unknown (user charge)", () => {
+    expect(listFrequencyFor("user_charge", REGISTER)).toBeNull();
+  });
+
+  it("no hint for banned collections or 'something else'", () => {
+    expect(listFrequencyFor("road_sticker", REGISTER)).toBeNull();
+    expect(listFrequencyFor("checkpoint_levy", REGISTER)).toBeNull();
+    expect(listFrequencyFor("association_pit", REGISTER)).toBeNull();
+    expect(listFrequencyFor("other", REGISTER)).toBeNull();
+  });
+
+  it("follows the engine: a prohibition for the kind wins over a levy", () => {
+    const levy = REGISTER.rules.find((r) => r.id === "L-DT") as RegisterRule;
+    const ban = REGISTER.rules.find((r) => r.id === "B-STICK") as RegisterRule;
+    const register: Register = {
+      ...REGISTER,
+      rules: [levy, { ...ban, demand_kind: "daily_market_ticket" } as RegisterRule],
+    };
+    expect(listFrequencyFor("daily_market_ticket", register)).toBeNull();
+  });
+
+  it("no hint for a kind with no rule, or a register frequency of 'unknown'", () => {
+    const levy = REGISTER.rules.find((r) => r.id === "L-SHOP") as RegisterRule;
+    expect(listFrequencyFor("shop_fee", { ...REGISTER, rules: [] })).toBeNull();
+    const unknown = { ...levy, frequency: "unknown" } as RegisterRule;
+    expect(listFrequencyFor("shop_fee", { ...REGISTER, rules: [unknown] })).toBeNull();
   });
 });
 
