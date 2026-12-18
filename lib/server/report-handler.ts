@@ -25,6 +25,14 @@ const MAX_BODY_BYTES = 4 * 1024;
 
 /** 3 sends per 10 minutes per client IP. */
 export const reportLimiter = createRateLimiter(3, 10 * 60_000);
+/**
+ * For all clients together (in memory, per server instance): 20 sends per
+ * hour and 100 per 24 hours. Keeps the email account under its sending limit
+ * even if many phones or a script send at once.
+ */
+export const reportHourLimiter = createRateLimiter(20, 60 * 60_000);
+export const reportDayLimiter = createRateLimiter(100, 24 * 60 * 60_000);
+const ALL_CLIENTS = "all";
 
 const AUTHORITY_IDS = [
   "A-KWIRS",
@@ -96,7 +104,11 @@ export type Sender = (input: SendEmailInput) => Promise<{ id: string }>;
 export interface ReportDeps {
   env?: Env;
   sender?: Sender;
+  /** Per client IP. */
   limiter?: RateLimiter;
+  /** For all clients together. */
+  hourLimiter?: RateLimiter;
+  dayLimiter?: RateLimiter;
   /** The register and offices. Tests only: the app always uses data/*.json. */
   data?: { register: Register; getAuthority: (id: AuthorityId) => Authority };
 }
@@ -106,7 +118,11 @@ const noStore = { "cache-control": "no-store" };
 export async function handleReport(request: Request, deps: ReportDeps = {}) {
   const env = deps.env ?? process.env;
   const sender = deps.sender ?? ((input: SendEmailInput) => sendEmail(input));
-  const limiter = deps.limiter ?? reportLimiter;
+  const limits: [RateLimiter, string][] = [
+    [deps.limiter ?? reportLimiter, clientKey(request)],
+    [deps.hourLimiter ?? reportHourLimiter, ALL_CLIENTS],
+    [deps.dayLimiter ?? reportDayLimiter, ALL_CLIENTS],
+  ];
   const register = deps.data?.register ?? REGISTER;
   const authorityById = deps.data?.getAuthority ?? getAuthority;
 
@@ -133,7 +149,11 @@ export async function handleReport(request: Request, deps: ReportDeps = {}) {
   const recipient = config ? chooseRecipient({ authority, register, env }) : null;
   if (!config || !recipient) return jsonError(503, "not_configured");
 
-  if (!limiter.take(clientKey(request))) return jsonError(429, "busy");
+  // Every limit is checked before the provider is called. A refused request
+  // counts against none of them.
+  const now = Date.now();
+  if (!limits.every(([limiter, key]) => limiter.allows(key, now))) return jsonError(429, "busy");
+  for (const [limiter, key] of limits) limiter.take(key, now);
 
   const email = buildReportEmail({
     verdict,

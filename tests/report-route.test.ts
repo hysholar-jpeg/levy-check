@@ -11,6 +11,8 @@ import { buildReportEmail } from "@/lib/report-email";
 import {
   handleReport,
   isReportSendingAvailable,
+  reportDayLimiter,
+  reportHourLimiter,
   reportLimiter,
   type Sender,
 } from "@/lib/server/report-handler";
@@ -59,8 +61,15 @@ function fakeSender(sent: SendEmailInput[] = []): Sender {
   };
 }
 
-beforeEach(() => reportLimiter.reset());
-afterEach(() => vi.unstubAllEnvs());
+beforeEach(() => {
+  reportLimiter.reset();
+  reportHourLimiter.reset();
+  reportDayLimiter.reset();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
 
 describe("isReportSendingAvailable", () => {
   it("is true with provider brevo (any letter case), key, a sender email and an inbox", () => {
@@ -354,6 +363,74 @@ describe("POST /api/report", () => {
     }
     expect((await handleReport(post(body(), ip), { env, sender: fakeSender() })).status).toBe(429);
     expect(reportLimiter.take("192.0.2.9", Date.now() + 10 * 60_000)).toBe(true);
+  });
+
+  it("429 busy after 20 sends in one hour from all phones together, before calling the provider", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T08:00:00Z"));
+    const sent: SendEmailInput[] = [];
+    const deps = { env, sender: fakeSender(sent) };
+    for (let i = 0; i < 20; i++) {
+      const ip = { "x-forwarded-for": `203.0.113.${i + 1}` };
+      expect((await handleReport(post(body(), ip), deps)).status, `send ${i + 1}`).toBe(200);
+    }
+    // A phone that has sent nothing yet is still refused: the limit is for all phones.
+    const fresh = { "x-forwarded-for": "198.51.100.77" };
+    const res = await handleReport(post(body(), fresh), deps);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: "busy" });
+    expect(sent).toHaveLength(20);
+
+    // An hour later sending works again, and the refused phone still has its own 3 sends.
+    vi.setSystemTime(new Date("2026-12-18T09:00:00Z"));
+    for (let i = 0; i < 3; i++) {
+      expect((await handleReport(post(body(), fresh), deps)).status).toBe(200);
+    }
+    expect((await handleReport(post(body(), fresh), deps)).status).toBe(429);
+    expect(sent).toHaveLength(23);
+  });
+
+  it("429 busy after 100 sends in 24 hours from all phones together", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = new Date("2026-12-18T00:00:00Z").getTime();
+    const hour = 60 * 60_000;
+    const sent: SendEmailInput[] = [];
+    const deps = { env, sender: fakeSender(sent) };
+    let n = 0;
+    // 20 an hour (the hourly limit) for 5 hours = 100.
+    for (let h = 0; h < 5; h++) {
+      vi.setSystemTime(start + h * hour);
+      for (let i = 0; i < 20; i++) {
+        n++;
+        const ip = { "x-forwarded-for": `10.0.${h}.${i + 1}` };
+        expect((await handleReport(post(body(), ip), deps)).status, `send ${n}`).toBe(200);
+      }
+    }
+    expect(sent).toHaveLength(100);
+
+    // Hour 6: the hourly limit is fresh, but the daily one is used up.
+    vi.setSystemTime(start + 6 * hour);
+    const res = await handleReport(post(body(), { "x-forwarded-for": "192.0.2.200" }), deps);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: "busy" });
+    vi.setSystemTime(start + 23 * hour);
+    expect((await handleReport(post(body(), { "x-forwarded-for": "192.0.2.201" }), deps)).status).toBe(429);
+    expect(sent).toHaveLength(100);
+
+    // 24 hours after the first send, sending works again.
+    vi.setSystemTime(start + 24 * hour);
+    expect((await handleReport(post(body(), { "x-forwarded-for": "192.0.2.202" }), deps)).status).toBe(200);
+    expect(sent).toHaveLength(101);
+  });
+
+  it("the global limits are 20 per hour and 100 per 24 hours", () => {
+    const now = Date.now();
+    for (let i = 0; i < 20; i++) expect(reportHourLimiter.take("all", now)).toBe(true);
+    expect(reportHourLimiter.take("all", now)).toBe(false);
+    expect(reportHourLimiter.take("all", now + 60 * 60_000)).toBe(true);
+    for (let i = 0; i < 100; i++) expect(reportDayLimiter.take("all", now)).toBe(true);
+    expect(reportDayLimiter.take("all", now + 23 * 60 * 60_000)).toBe(false);
+    expect(reportDayLimiter.take("all", now + 24 * 60 * 60_000)).toBe(true);
   });
 
   it("502 send_failed when the provider fails, with nothing leaked", async () => {
