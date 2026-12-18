@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { getAiStatus } from "@/lib/ai-status";
 import { createSession, getBrowserSessionStore, parseAmount } from "@/lib/check-session";
 import type { Demand } from "@/lib/engine";
 import { COLLECTOR_TYPES, DEMAND_KINDS, FREQUENCIES, PLACE_TYPES, RECEIPTS } from "@/lib/engine/vocab";
@@ -69,9 +70,21 @@ export function ScanFlow() {
   const [text, setText] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
+  // If AI is switched off on the server, say so straight away and point to Pick.
+  useEffect(() => {
+    let active = true;
+    void getAiStatus().then((available) => {
+      if (active && !available) setPhase((p) => (p.name === "input" ? { name: "unavailable" } : p));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   /** Send to /api/extract. The photo is only in memory for this request. */
   const send = async (body: { image: string } | { text: string }) => {
     setPhase({ name: "loading" });
+    if (!(await getAiStatus())) return setPhase({ name: "unavailable" });
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {

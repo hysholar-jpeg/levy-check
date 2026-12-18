@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { getAiStatus } from "@/lib/ai-status";
 import { caseFieldsFromVerdict, saveCase, type DraftText } from "@/lib/cases";
 import { getBrowserSessionStore, type CheckSession } from "@/lib/check-session";
 import { buildComplaint } from "@/lib/complaint";
@@ -150,22 +151,26 @@ function Drafts({ session, verdict }: { session: CheckSession; verdict: Verdict 
   // Then try the AI draft for each language; on any failure keep the template.
   useEffect(() => {
     const controller = new AbortController();
-    for (const l of DRAFT_LANGS) {
-      const key = `${officeId}:${l}`;
-      fetch("/api/complaint", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(complaintRequestBody(verdict, session, officeId, l)),
-        signal: controller.signal,
-      })
-        .then(async (res) => (res.ok ? parseDraft(await res.json()) : null))
-        .then((draft) => {
-          if (draft) setAiDrafts((prev) => ({ ...prev, [key]: draft }));
+    // Skip the AI calls entirely when AI is switched off on the server.
+    void getAiStatus().then((available) => {
+      if (!available || controller.signal.aborted) return;
+      for (const l of DRAFT_LANGS) {
+        const key = `${officeId}:${l}`;
+        fetch("/api/complaint", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(complaintRequestBody(verdict, session, officeId, l)),
+          signal: controller.signal,
         })
-        .catch(() => {
-          // Keep the template.
-        });
-    }
+          .then(async (res) => (res.ok ? parseDraft(await res.json()) : null))
+          .then((draft) => {
+            if (draft) setAiDrafts((prev) => ({ ...prev, [key]: draft }));
+          })
+          .catch(() => {
+            // Keep the template.
+          });
+      }
+    });
     return () => controller.abort();
   }, [officeId, verdict, session]);
 
