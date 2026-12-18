@@ -28,25 +28,15 @@ const env = {
   REPORT_SEND_TO_OFFICES: "false",
 };
 
-// T04: road sticker, union leaders, N2,000 -> PROHIBITED (B-STICK), Tax Ombud first.
+// T04: road sticker, N2,000 -> PROHIBITED (B-STICK), Tax Ombud first.
 const t04 = buildPickDemand({
   demand_kind: "road_sticker",
-  collector_type: "union_association",
   amount_ngn: 2000,
-  frequency: null,
-  receipt: null,
-  place_type: null,
-  lga: null,
 });
 // Daily market ticket at the register amount -> APPROVED.
 const approved = buildPickDemand({
   demand_kind: "daily_market_ticket",
-  collector_type: "lg_official",
   amount_ngn: 200,
-  frequency: "per_day",
-  receipt: "yes",
-  place_type: "market",
-  lga: null,
 });
 
 function body(over: Record<string, unknown> = {}) {

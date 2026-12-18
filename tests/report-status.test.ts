@@ -104,12 +104,7 @@ describe("sendReport", () => {
     {
       demand: buildPickDemand({
         demand_kind: "road_sticker",
-        collector_type: "union_association",
         amount_ngn: 2000,
-        frequency: null,
-        receipt: null,
-        place_type: null,
-        lga: null,
       }),
       demand_name: null,
       date_iso: "2026-12-18",
