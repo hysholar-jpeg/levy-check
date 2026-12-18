@@ -172,8 +172,8 @@
   "complaint.collector.unknown_individual": "someone I did not know, with no ID",
   "complaint.trade.market_trader": "market trader",
   "complaint.trade.shop_owner": "shop owner",
-  "complaint.trade.keke_okada_rider": "keke or okada rider",
-  "complaint.trade.bus_taxi_driver": "bus or taxi driver",
+  "complaint.trade.rider": "keke or okada rider",
+  "complaint.trade.bus_taxi": "bus or taxi driver",
   "complaint.trade.butcher": "butcher or slab user",
   "complaint.trade.landlord": "landlord or home owner"
 }

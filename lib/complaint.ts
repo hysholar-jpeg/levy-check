@@ -16,8 +16,8 @@ export const MAX_DRAFT_WORDS = 180;
 export const TRADES = [
   "market_trader",
   "shop_owner",
-  "keke_okada_rider",
-  "bus_taxi_driver",
+  "rider",
+  "bus_taxi",
   "butcher",
   "landlord",
   "other",
@@ -85,8 +85,8 @@ export interface Draft {
 const TRADE_KEY: Record<Exclude<Trade, "other">, MessageKey> = {
   market_trader: "complaint.trade.market_trader",
   shop_owner: "complaint.trade.shop_owner",
-  keke_okada_rider: "complaint.trade.keke_okada_rider",
-  bus_taxi_driver: "complaint.trade.bus_taxi_driver",
+  rider: "complaint.trade.rider",
+  bus_taxi: "complaint.trade.bus_taxi",
   butcher: "complaint.trade.butcher",
   landlord: "complaint.trade.landlord",
 };

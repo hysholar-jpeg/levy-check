@@ -172,8 +172,8 @@
   "complaint.collector.unknown_individual": "ẹnì kan tí n kò mọ̀, tí kò ní káàdì ìdánimọ̀",
   "complaint.trade.market_trader": "oníṣòwò ọjà",
   "complaint.trade.shop_owner": "ẹni tó ní ṣọ́ọ̀bù",
-  "complaint.trade.keke_okada_rider": "awakọ̀ kẹ̀kẹ́ tàbí ọ̀kadà",
-  "complaint.trade.bus_taxi_driver": "awakọ̀ bọ́ọ̀sì tàbí tasí",
+  "complaint.trade.rider": "awakọ̀ kẹ̀kẹ́ tàbí ọ̀kadà",
+  "complaint.trade.bus_taxi": "awakọ̀ bọ́ọ̀sì tàbí tasí",
   "complaint.trade.butcher": "alápatà tàbí ẹni tó ń lo ibi pípa ẹran",
   "complaint.trade.landlord": "onílé"
 }

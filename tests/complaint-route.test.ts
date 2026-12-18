@@ -32,7 +32,7 @@ const demand: Demand = {
   missing_fields: [],
 };
 const verdict = evaluate(demand, REGISTER);
-const session = { trade: "keke_okada_rider", demand_name: null, date_iso: "2026-12-18", demand };
+const session = { trade: "rider", demand_name: null, date_iso: "2026-12-18", demand };
 const SOURCE = verdict.rule!.source_title;
 
 function post(body: unknown, headers: Record<string, string> = {}): Request {

@@ -41,7 +41,7 @@ const t04Demand = demand({
 });
 const t04Verdict = evaluate(t04Demand, REGISTER);
 const t04Session: ComplaintSession = {
-  trade: "keke_okada_rider",
+  trade: "rider",
   demand_name: null,
   date_iso: "2026-12-18",
   demand: t04Demand,
