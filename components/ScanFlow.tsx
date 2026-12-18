@@ -143,7 +143,10 @@ export function ScanFlow() {
       <Screen>
         <h1 className="text-2xl font-bold text-navy">{t("scan.offline_title")}</h1>
         <p className="text-lg">{t("scan.offline_text")}</p>
-        <PrimaryLink href="/check">{t("scan.use_questions")}</PrimaryLink>
+        {/* No prefetch while offline: it can only fail. */}
+        <PrimaryLink href="/check" prefetch={false}>
+          {t("scan.use_questions")}
+        </PrimaryLink>
       </Screen>
     );
   }
@@ -393,10 +396,19 @@ function Screen({ children }: { children: ReactNode }) {
   return <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 px-4 py-6">{children}</main>;
 }
 
-function PrimaryLink({ href, children }: { href: string; children: ReactNode }) {
+function PrimaryLink({
+  href,
+  prefetch,
+  children,
+}: {
+  href: string;
+  prefetch?: false;
+  children: ReactNode;
+}) {
   return (
     <Link
       href={href}
+      prefetch={prefetch}
       className="flex min-h-14 items-center justify-center rounded-lg bg-teal px-4 py-3 text-center text-lg font-bold text-white"
     >
       {children}
