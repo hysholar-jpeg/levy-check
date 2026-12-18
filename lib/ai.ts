@@ -7,6 +7,7 @@
 // fall back to the typed form or the template (AGENTS.md hard rule 9).
 import "server-only";
 import type { z } from "zod";
+import { anthropicProvider } from "./providers/anthropic";
 
 export type AiErrorCode =
   | "disabled" // AI_DISABLED is not "false"
@@ -63,10 +64,12 @@ export interface ProviderRequest {
 export type Provider = (req: ProviderRequest) => Promise<string>;
 
 /**
- * Provider implementations, keyed by AI_PROVIDER. Empty until the human
- * names the provider, model and key (BRIEF Phase 0, step 3).
+ * Provider implementations, keyed by AI_PROVIDER. Set AI_PROVIDER=anthropic
+ * (plus AI_MODEL, AI_API_KEY and AI_DISABLED=false) to turn AI on.
  */
-export const PROVIDERS: Record<string, Provider> = {};
+export const PROVIDERS: Record<string, Provider> = {
+  anthropic: anthropicProvider,
+};
 
 type Env = Record<string, string | undefined>;
 
