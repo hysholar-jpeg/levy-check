@@ -162,6 +162,8 @@ export interface ComplaintFacts {
   receipt: string | null;
   finding: string;
   rule_name: string | null;
+  /** Register rule id, e.g. B-STICK, so the office can look it up. */
+  rule_id: string | null;
   source: string | null;
   register_version: string;
 }
@@ -198,6 +200,7 @@ export function complaintFacts({ verdict, session, authority, lang }: ComplaintI
     receipt: d.receipt !== null ? t(RECEIPT_KEY[d.receipt]) : null,
     finding: verdict.status,
     rule_name: ruleName,
+    rule_id: verdict.rule?.id ?? null,
     source,
     register_version: verdict.register_version,
   };
@@ -223,14 +226,17 @@ function factsBlock(f: ComplaintFacts, lang: Language): string[] {
   return lines;
 }
 
-function findingSentence(f: ComplaintFacts, lang: Language): string {
+function findingSentence(f: ComplaintFacts, lang: Language, withSource = true): string {
   const status = f.finding as Status;
   const finding = translate(lang, FINDING_KEY[status], {
     version: f.register_version,
     rule: f.rule_name ?? f.demand,
   });
-  if (status === "UNSURE" || !f.source) return finding;
-  return `${finding} ${translate(lang, "complaint.source", { source: f.source })}`;
+  if (status === "UNSURE") return finding;
+  const parts = [finding];
+  if (f.rule_id) parts.push(`${translate(lang, "result.rule_id", { id: f.rule_id })}.`);
+  if (f.source && (withSource || !f.rule_id)) parts.push(translate(lang, "complaint.source", { source: f.source }));
+  return parts.join(" ");
 }
 
 function closing(input: ComplaintInput, lang: Language): string[] {
@@ -244,11 +250,14 @@ interface Layout {
   /** Add the place and date to the subject line. */
   subjectTail: boolean;
   greeting: boolean;
+  /** Quote the source title. Dropped last; the rule id still lets the office look it up. */
+  source: boolean;
 }
 const LAYOUTS: Layout[] = [
-  { subjectTail: true, greeting: true },
-  { subjectTail: false, greeting: true },
-  { subjectTail: false, greeting: false },
+  { subjectTail: true, greeting: true, source: true },
+  { subjectTail: false, greeting: true, source: true },
+  { subjectTail: false, greeting: false, source: true },
+  { subjectTail: false, greeting: false, source: false },
 ];
 
 /** Subject and body together stay under MAX_DRAFT_WORDS: drop extras until they fit. */
@@ -285,7 +294,7 @@ export function buildComplaint(input: ComplaintInput): Draft {
       "",
       ...factsBlock(f, lang),
       "",
-      findingSentence(f, lang),
+      findingSentence(f, lang, layout.source),
       "",
       t("complaint.requests"),
       "",
@@ -326,7 +335,7 @@ export function buildEscalation(input: EscalationInput): Draft {
       ...(intro.length > 0 ? [intro.join(" "), ""] : []),
       ...factsBlock(f, lang),
       "",
-      findingSentence(f, lang),
+      findingSentence(f, lang, layout.source),
       "",
       t("complaint.escalation.requests"),
       "",

@@ -80,6 +80,7 @@ describe("T16: drafts for the T04 verdict", () => {
       const rule = REGISTER.rules.find((r) => r.id === "B-STICK")!;
       expect(draft.body).toContain(lang === "yo" ? rule.name_yo : rule.name_en);
       expect(draft.body).toContain(rule.source_title);
+      expect(draft.body).toContain(lang === "yo" ? "Ìlànà B-STICK" : "Rule B-STICK");
       expect(draft.body).toContain(REGISTER.version);
       expect(draft.body).toContain(lang === "yo" ? firstOffice.name_yo : firstOffice.name_en);
       expect(draft.body).toContain("2,000");
