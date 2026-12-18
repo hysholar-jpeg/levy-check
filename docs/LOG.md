@@ -64,6 +64,28 @@ How it was tested: each agent ran `npm test`, lint, typecheck and build in its o
 Not tested: the Anthropic provider against the real API (no key in this session); photo downscaling in a real browser.
 Commits: wave1-ui 98810d7 to 870b204; wave1-server 6a35e5e to d2f3e16; merge and fixes up to c81d312.
 
+## Phases 3, 4 and 5 (second wave): scan, report, My Cases, About, offline
+Prompt: none from the human beyond "do all your work now". The agent ran a second workflow with two build agents in their own worktrees: `wave2-scan` (the `/scan` screen for photo and text, the About and trust screen) and `wave2-report` (the `/report` screen, My Cases). The agent built the service worker itself on `main`.
+What happened:
+- `/scan`: the photo is shrunk and re-encoded in the browser, sent once, and never stored. The model's reading is shown for the user to check and edit before the verdict; the verdict still comes from `evaluate()`. Offline, the screen says "This needs internet." and links to the questions.
+- `/report`: offices in order with only verified contact details (unknown ones say "Check the official website for current contact details"), template drafts in English and Yoruba with Copy, WhatsApp and Email, and Save to My Cases. `/cases`: saved checks on this phone only, a follow-up date (default 7 days), and an escalation message to the Tax Ombud.
+- `/about`: what Levy Check is and is not, how a verdict is decided, what data is kept (none on the server), register version, date and sources. The "Report an error in our list" link is hidden until the human gives an email address (`lib/config.ts`, `REPORT_ERROR_EMAIL = null`).
+- Service worker (`public/sw.js`): caches the app pages and their files so the Pick path works offline. First version hung at "installing" because unread 404 responses held connections open; fixed by reading every response, a 5 second timeout per file, and `skipWaiting`. After the fix it activated in about 1 second and T14 passed in headless Chromium (offline T01 gives APPROVED, L-DT, and survives an offline reload).
+- On merge, `en.json` and `yo.json` conflicted again; merged key by key, no key had two different values.
+- With AI off, the Report screen called `/api/complaint` and `/scan` called `/api/extract`, and both answered 503, which shows as red errors in the browser console. Fix: a small `/api/ai-status` route answers only `{ "available": true or false }`; the screens skip AI calls when it is false, and `/scan` shows "not available, answer a few questions" straight away. Tested first (8 new tests), then checked in the browser: no console errors.
+How it was tested: the scan agent: 153 tests and 29 of 30 browser checks (the one failure was a missing `/cases` page, fixed by the merge). The report agent: 157 tests and 38 of 38 browser checks. After both merges on `main`: 166 tests, then 174 with the AI-status tests; lint, typecheck and build pass.
+Commits: wave2-scan 25efe06 to 236d813; wave2-report acea514; merges 6af0c0a, d8536c7; service worker c81d312, 01a2a4b; AI status 3bf5e4b.
+
+## Phase 6: test pass T01 to T16
+Prompt: none beyond "do all your work now".
+What the agent did: wrote one browser script that drives the real screens on a production build (`next start`) in headless Chromium at 375px with AI off, for T01 to T08, T14, T15 and T16, plus a Yoruba check of the T13 result screen. T09 to T13 need a live model, so only their engine and route parts are tested (unit tests with fixed or fake model answers).
+What went wrong and what the agent fixed:
+- T16 failed: the drafts named the rule and its source but not the rule id "B-STICK". Test changed first (it failed), then the drafts now say "Rule B-STICK." / "Ìlànà B-STICK.". That pushed the Yoruba escalation message to 181 words (limit 180), so the source title is now the last thing dropped when a message is too long; the rule id stays so the office can look it up.
+- Two checks in the agent's own script were wrong, not the app: it expected an office code `A-LGREV` (the real code is `A-LG`), and its phone-number pattern matched the date "2026-12-18". Fixed in the script.
+Result: all 11 browser cases pass; 174 unit tests pass; no console errors; no horizontal scroll or touch target under 48px on /, /check, /scan, /about, /cases. The table is in the README.
+Not tested: photo and text reading with a real model (no key in this session); any case on a real phone or on mobile data. These are for the human.
+Commits: ee1e7b9 and the README and log commit after it.
+
 ## Decisions
 - The Build Pack (`docs/BRIEF.md`) is the source of truth, chosen by the human over the earlier starter brief.
 - The human asked for all phases in one go with a 1-hour deadline, so phases are built back to back, with parallel agents where the work does not overlap.
@@ -93,7 +115,15 @@ Commits: wave1-ui 98810d7 to 870b204; wave1-server 6a35e5e to d2f3e16; merge and
 - A user who chose Yoruba sees English until the page's script has loaded (about 3 seconds on a slow connection in a throttled test). Hiding the text until then would be worse on slow data, so this is accepted.
 - The page description for link previews (WhatsApp, search) shows the tagline in English and Yoruba, because the server does not know the saved language.
 - Folders for API routes, test fixtures, image and cases code are created in the phase that fills them (git does not keep empty folders).
-- Yoruba strings were drafted by the AI agent and all need review by a Yoruba speaker (list below).
+- Yoruba strings were drafted by the AI agent and all need review by a Yoruba speaker (list below, and every string in `docs/YORUBA_REVIEW.md`).
+- On `/scan`, the model's reading is always shown for the user to check before the verdict; a reading below the confidence threshold gives "Not sure yet" with questions.
+- The escalation message is template only (no AI), so it works with AI off.
+- The Email button on the Report screen fills in the recipient only when the office's email is in the data file with a source; otherwise the user types it.
+- "Report an error in our list" stays hidden until the human gives an email address: the agent does not invent one.
+- Every screen except home has a link back home; the About page is linked from the home page.
+- The browser asks `/api/ai-status` before any AI call. It answers only true or false, never the provider, model or key.
+- In complaint messages, if a draft is too long, extras are dropped in this order: place and date in the subject, the greeting, then the source title. The rule id always stays.
+- The app has no sign-in. A login page on the deployed link comes from Vercel's Deployment Protection, which the human turns off in Vercel settings.
 
 ## Yoruba strings to review
 | Key | English | Yoruba draft | Question for the reviewer |
