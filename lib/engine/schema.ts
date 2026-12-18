@@ -57,33 +57,74 @@ export type PlaceType = z.infer<typeof PlaceType>;
 export type Frequency = z.infer<typeof Frequency>;
 export type Receipt = z.infer<typeof Receipt>;
 
-/** ISO date string, e.g. "2026-12-18". */
-const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
+/** A date that exists in the calendar, given as YYYY, YYYY-MM or YYYY-MM-DD. */
+function isRealDate(value: string): boolean {
+  const [y, m, d] = value.split("-").map(Number);
+  if (m === undefined) return true;
+  if (m < 1 || m > 12) return false;
+  if (d === undefined) return true;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
 
-/** One rule in data/register.json (BRIEF 6.1). */
-export const RegisterRule = z.object({
+/** Full ISO date, e.g. "2026-12-18". */
+const IsoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD")
+  .refine(isRealDate, "Not a real date");
+
+/**
+ * A source date as precise as the source gives it: "2024", "2026-10" or
+ * "2026-10-29". Never pad a year-only date with an invented month or day.
+ */
+const PartialIsoDate = z
+  .string()
+  .regex(/^\d{4}(-\d{2}(-\d{2})?)?$/, "Expected YYYY, YYYY-MM or YYYY-MM-DD")
+  .refine(isRealDate, "Not a real date");
+
+/** Fields shared by levies and prohibitions (BRIEF 6.1). */
+const RuleBase = z.object({
   id: z.string().min(1),
-  type: z.enum(["levy", "prohibition"]),
   demand_kind: DemandKind,
   name_en: z.string().min(1),
   name_yo: z.string().min(1),
   explain_en: z.string().min(1),
   explain_yo: z.string().min(1),
-  /** Empty for prohibitions. */
-  allowed_collectors: z.array(CollectorType),
-  /** null when the official amount is not known. */
-  amount_ngn: z.number().nonnegative().nullable(),
-  /** null for prohibitions (no frequency applies). */
-  frequency: Frequency.nullable(),
-  how_to_pay_en: z.string().nullable(),
-  how_to_pay_yo: z.string().nullable(),
   legal_basis: z.string().min(1),
   source_title: z.string().min(1),
   source_url: z.string().url().nullable(),
-  source_date: IsoDate.nullable(),
+  source_date: PartialIsoDate.nullable(),
   is_sample: z.boolean(),
   verify: z.boolean(),
 });
+
+/** A levy on the approved list. */
+export const LevyRule = RuleBase.extend({
+  type: z.literal("levy"),
+  allowed_collectors: z.array(CollectorType).min(1),
+  /** null when the official amount is not known. */
+  amount_ngn: z.number().nonnegative().nullable(),
+  /** "unknown" when the register does not know the frequency. */
+  frequency: Frequency,
+  /** Says only what is known (BRIEF 6.2). Never invented payment steps. */
+  how_to_pay_en: z.string().min(1),
+  how_to_pay_yo: z.string().min(1),
+});
+export type LevyRule = z.infer<typeof LevyRule>;
+
+/** A banned kind of collection. BRIEF 6.2 "n/a" fields are stored as null / []. */
+export const ProhibitionRule = RuleBase.extend({
+  type: z.literal("prohibition"),
+  allowed_collectors: z.array(CollectorType).length(0),
+  amount_ngn: z.null(),
+  frequency: z.null(),
+  how_to_pay_en: z.null(),
+  how_to_pay_yo: z.null(),
+});
+export type ProhibitionRule = z.infer<typeof ProhibitionRule>;
+
+/** One rule in data/register.json (BRIEF 6.1). */
+export const RegisterRule = z.discriminatedUnion("type", [LevyRule, ProhibitionRule]);
 export type RegisterRule = z.infer<typeof RegisterRule>;
 
 export const Register = z.object({
@@ -97,11 +138,18 @@ export type Register = z.infer<typeof Register>;
  * One contact detail. Unknown details are `value: null` with `verify: true`
  * (AGENTS.md hard rule 2). Never invent a value.
  */
-export const ContactDetail = z.object({
-  value: z.string().min(1).nullable(),
-  verify: z.boolean(),
-  source: z.string().nullable(),
-});
+export const ContactDetail = z
+  .object({
+    value: z.string().min(1).nullable(),
+    verify: z.boolean(),
+    source: z.string().min(1).nullable(),
+  })
+  .refine((c) => c.value !== null || c.verify, {
+    message: "An unknown contact detail must have verify: true",
+  })
+  .refine((c) => c.value === null || c.source !== null, {
+    message: "A known contact detail must name its source",
+  });
 export type ContactDetail = z.infer<typeof ContactDetail>;
 
 /** One office in data/authorities.json (BRIEF 6.3). */
