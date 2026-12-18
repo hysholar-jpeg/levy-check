@@ -14,6 +14,8 @@
   "pick.progress": "Ìgbésẹ̀ {step} nínú {total}",
   "pick.q_kind": "Kí ni wọ́n ní kí o sanwó fún?",
   "pick.q_amount": "Èló ni wọ́n ní kí o san?",
+  "pick.for_kind": "Fún: {kind}",
+  "pick.list_frequency": "Àkọsílẹ̀ wa sọ pé à ń san owó yìí {frequency}.",
   "pick.other_name_label": "Kí ni orúkọ rẹ̀? (kò pọn dandan)",
   "pick.other_name_hint": "Fún àpẹẹrẹ: owó ààbò. Má ṣe kọ orúkọ ẹnikẹ́ni.",
   "pick.next": "Tẹ̀síwájú",

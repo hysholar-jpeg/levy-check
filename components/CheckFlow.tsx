@@ -7,9 +7,12 @@ import {
   buildPickDemand,
   createSession,
   getBrowserSessionStore,
+  listFrequencyFor,
   parseAmount,
   PICK_KINDS,
+  typedDemandName,
 } from "@/lib/check-session";
+import { REGISTER } from "@/lib/engine/data";
 import type { DemandKind } from "@/lib/engine/schema";
 import { formatNaira } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/provider";
@@ -59,7 +62,7 @@ export function CheckFlow() {
     const session = createSession({
       demand: buildPickDemand({ demand_kind: kind, amount_ngn: amount }),
       trade: null,
-      demand_name: kind === "other" ? demandName : null,
+      demand_name: typedDemandName(kind, demandName),
     });
     getBrowserSessionStore().save(session);
     // Next.js keeps this page alive (hidden) after leaving it. Clear the
@@ -75,6 +78,9 @@ export function CheckFlow() {
   };
 
   const amount = parseAmount(amountText);
+  // Step 2 says what was chosen, and how often our list says it is paid.
+  const chosenLabel = kind === null ? "" : (typedDemandName(kind, demandName) ?? t(`kind.${kind}`));
+  const listFrequency = kind === null ? null : listFrequencyFor(kind, REGISTER);
   const backClass = "flex min-h-12 items-center rounded-lg px-2 text-lg font-semibold text-teal underline";
 
   return (
@@ -140,6 +146,19 @@ export function CheckFlow() {
       )}
 
       {step === 1 && (
+        <div className="-mt-2 flex flex-col gap-1">
+          <p id="pick-for" className="text-lg font-semibold text-navy">
+            {t("pick.for_kind", { kind: chosenLabel })}
+          </p>
+          {listFrequency !== null && (
+            <p id="pick-list-frequency" className="text-base text-grey">
+              {t("pick.list_frequency", { frequency: t(`freq_text.${listFrequency}`) })}
+            </p>
+          )}
+        </div>
+      )}
+
+      {step === 1 && (
         <form
           className="flex flex-col gap-5"
           onSubmit={(e) => {
@@ -163,7 +182,9 @@ export function CheckFlow() {
                 autoComplete="off"
                 value={amountText}
                 aria-labelledby="pick-question"
-                aria-describedby="amount-hint"
+                aria-describedby={
+                  listFrequency !== null ? "pick-for pick-list-frequency amount-hint" : "pick-for amount-hint"
+                }
                 onChange={(e) => setAmountText(e.target.value.replace(/\D/g, "").slice(0, 12))}
                 className="min-h-14 w-full rounded-lg border-2 border-line px-3 text-xl"
               />

@@ -14,6 +14,8 @@
   "pick.progress": "Step {step} of {total}",
   "pick.q_kind": "What were you asked to pay for?",
   "pick.q_amount": "How much did they ask for?",
+  "pick.for_kind": "For: {kind}",
+  "pick.list_frequency": "Our list says this is paid {frequency}.",
   "pick.other_name_label": "What was it called? (optional)",
   "pick.other_name_hint": "For example: security levy. Do not write anyone's name.",
   "pick.next": "Next",
