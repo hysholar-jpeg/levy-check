@@ -14,7 +14,7 @@ Levy Check: is this levy approved, and where do you report it if not?
 Traders, shop owners and keke riders in Kwara can face several levies and often can't tell which are approved, how to pay, or where to complain. Levy Check is a mobile web guide: pick your trade or photograph a ticket, and it compares the demand with a register of approved levies and banned collections (sample data in this prototype), explains the rule behind its answer, says when it is unsure, then shows how to pay officially or drafts a complaint for the right office, in English and Yoruba. Tested on 16 sample cases. I directed an AI agent task by task and logged what I fixed.
 ```
 
-Before submitting, make sure every claim in it is true on the live link. If photo reading is off (no AI key), change "pick your trade or photograph a ticket" to "pick your trade or type what happened, with photo reading when an AI key is set", and recount.
+Before submitting, make sure every claim in it is true on the live link. If photo reading is off (no AI key), change "pick your trade or photograph a ticket" to "pick your trade or type what happened, with photo reading when an AI key is set", and recount. "Tested on 16 sample cases" is true only once you have also run T09 to T13 with an AI key on the live link: today 11 cases pass in the browser and T09 to T13 are tested only in their rule and route parts (see the README table). Until then, write "Tested on 16 sample cases, 11 end to end" or run them first.
 
 ## Links
 
@@ -48,7 +48,7 @@ Before submitting, make sure every claim in it is true on the live link. If phot
 |---|---|---|
 | 0:00 to 0:10 | A hand holding a sample ticket | "A trader in Ilorin is asked for money. Is it approved? How much? Where do they complain?" |
 | 0:10 to 0:35 | Pick flow, T01 then T02 | "Levy Check answers in under a minute. Here the ticket is approved. Here the amount is different, and it shows the rule and where it comes from." |
-| 0:35 to 1:05 | Photo or typed message for a road sticker (T04), result | "The AI only reads the ticket. The rules decide. A road sticker is banned, and it says so with its source." |
+| 0:35 to 1:05 | Photo or typed message for a road sticker (T04), result (needs the AI key; without it, use the Pick path) | "The AI only reads the ticket. The rules decide. A road sticker is banned, and it says so with its source." |
 | 1:05 to 1:25 | Report screen, English and Yoruba drafts, WhatsApp | "It shows who to tell, and writes the message in English and Yoruba." |
 | 1:25 to 1:40 | UNSURE result; airplane mode run | "When it is not sure, it asks. It works offline, and keeps no photos." |
 | 1:40 to 1:55 | Test table and log | "I directed an AI agent step by step. Sixteen tests, and here is what I had to fix." |
