@@ -264,7 +264,6 @@ export function ScanFlow() {
           id="photo"
           type="file"
           accept="image/*"
-          capture="environment"
           onChange={onPhoto}
           aria-describedby="photo-hint"
           className="sr-only"
