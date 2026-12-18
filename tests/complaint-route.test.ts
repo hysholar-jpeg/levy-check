@@ -104,6 +104,22 @@ describe("POST /api/complaint", () => {
     expect(seen[0].user).toContain(verdict.rule!.name_en);
   });
 
+  it("keeps only citation titles that are in the register (NOT_ON_LIST)", async () => {
+    const other: Demand = { ...demand, demand_kind: "other" };
+    const notOnList = evaluate(other, REGISTER);
+    const seen: ProviderRequest[] = [];
+    await handleComplaint(
+      post({
+        ...goodBody,
+        session: { ...session, demand: other },
+        verdict: { ...notOnList, citations: [...notOnList.citations, { title: "Fake Gazette" }] },
+      }),
+      { ai: fakeAi(goodDraft, seen) },
+    );
+    expect(seen[0].user).toContain(notOnList.citations[0].title);
+    expect(seen[0].user).not.toContain("Fake Gazette");
+  });
+
   it("rejects drafts that break the rules (503 so the client uses the template)", async () => {
     const bad = [
       { ...goodDraft, body: goodDraft.body.replace("[your name]", "Musa") },

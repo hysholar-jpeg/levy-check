@@ -121,9 +121,12 @@ export async function handleComplaint(request: Request, deps: ComplaintDeps = {}
   const rule = verdict.rule ? REGISTER.rules.find((r) => r.id === verdict.rule!.id) : null;
   if (verdict.rule && !rule) return jsonError(400, "bad_request");
 
+  const registerTitles = new Set(REGISTER.rules.map((r) => r.source_title));
+  const citations = verdict.citations.filter((c) => registerTitles.has(c.title));
+
   const authority = getAuthority(authority_id);
   const facts = complaintFacts({
-    verdict: { ...verdict, rule: rule ?? null },
+    verdict: { ...verdict, citations, rule: rule ?? null },
     session,
     authority,
     lang,
