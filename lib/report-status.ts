@@ -4,6 +4,7 @@
 // was, with copy, WhatsApp and email.
 import type { AuthorityId } from "./engine";
 import type { ReportRequestBody } from "./report-email";
+import { isReportRef } from "./report-ref";
 
 /** "unknown" only until the answer (or the 5 second limit) comes. */
 export type ReportStatus = "unknown" | "available" | "unavailable";
@@ -62,7 +63,13 @@ const AUTHORITY_IDS: readonly AuthorityId[] = ["A-KWIRS", "A-OMBUD", "A-LG", "A-
 export const SEND_REQUEST_TIMEOUT_MS = 25_000;
 
 export type SendOutcome =
-  | { kind: "sent"; to: "office" | "inbox"; authority_id: AuthorityId | null }
+  | {
+      kind: "sent";
+      to: "office" | "inbox";
+      authority_id: AuthorityId | null;
+      /** LC-YYMMDD-XXXX, or null when the answer has none in that format. */
+      ref: string | null;
+    }
   | { kind: "busy" }
   | { kind: "busy_all" }
   | { kind: "failed" };
@@ -74,10 +81,11 @@ export function parseSendResult(status: number, body: unknown): SendOutcome {
     return scope === "all" ? { kind: "busy_all" } : { kind: "busy" };
   }
   if (status !== 200 || typeof body !== "object" || body === null) return { kind: "failed" };
-  const { sent, to, authority_id } = body as Record<string, unknown>;
+  const { sent, to, authority_id, ref } = body as Record<string, unknown>;
   if (sent !== true || (to !== "office" && to !== "inbox")) return { kind: "failed" };
   const id = AUTHORITY_IDS.find((a) => a === authority_id) ?? null;
-  return { kind: "sent", to, authority_id: id };
+  // A missing or odd reference does not undo the send: it is just not shown.
+  return { kind: "sent", to, authority_id: id, ref: isReportRef(ref) ? ref : null };
 }
 
 /** POST the report. Offline, a timeout or any error gives { kind: "failed" }. */

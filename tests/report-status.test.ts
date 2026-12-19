@@ -111,17 +111,46 @@ describe("parseSendResult", () => {
       kind: "sent",
       to: "inbox",
       authority_id: "A-OMBUD",
+      ref: null,
     });
     expect(parseSendResult(200, { sent: true, to: "office", authority_id: "A-KWIRS" })).toEqual({
       kind: "sent",
       to: "office",
       authority_id: "A-KWIRS",
+      ref: null,
     });
     expect(parseSendResult(200, { sent: true, to: "inbox", authority_id: "A-NOPE" })).toEqual({
       kind: "sent",
       to: "inbox",
       authority_id: null,
+      ref: null,
     });
+  });
+
+  it("returns the reference number when it is in the LC-YYMMDD-XXXX format", () => {
+    expect(
+      parseSendResult(200, { sent: true, to: "inbox", authority_id: "A-OMBUD", ref: "LC-261219-4F7K" }),
+    ).toEqual({ kind: "sent", to: "inbox", authority_id: "A-OMBUD", ref: "LC-261219-4F7K" });
+  });
+
+  it("still counts as sent with no ref, or a ref in any other form (then ref is null)", () => {
+    for (const ref of [
+      undefined,
+      null,
+      42,
+      "",
+      "LC-261219-4F7",
+      "LC-261219-0F7K",
+      "lc-261219-4f7k",
+      "LC-261219-4F7K\n<b>",
+      "<script>alert(1)</script>",
+      ["LC-261219-4F7K"],
+    ]) {
+      expect(
+        parseSendResult(200, { sent: true, to: "inbox", authority_id: "A-OMBUD", ref }),
+        JSON.stringify(ref),
+      ).toEqual({ kind: "sent", to: "inbox", authority_id: "A-OMBUD", ref: null });
+    }
   });
 
   it("is busy for 429 and failed for anything else", () => {
@@ -158,11 +187,12 @@ describe("sendReport", () => {
   );
 
   it("posts the body as JSON to /api/report", async () => {
-    const f = respond(200, { sent: true, to: "inbox", authority_id: "A-OMBUD" });
+    const f = respond(200, { sent: true, to: "inbox", authority_id: "A-OMBUD", ref: "LC-261218-ABCD" });
     expect(await sendReport(body, f)).toEqual({
       kind: "sent",
       to: "inbox",
       authority_id: "A-OMBUD",
+      ref: "LC-261218-ABCD",
     });
     const [url, init] = (f as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/report");
