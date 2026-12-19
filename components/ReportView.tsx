@@ -30,6 +30,7 @@ import {
   buildReportDrafts,
   buildReportEmail,
   isReportable,
+  reportOfficeId,
   reportRequestBody,
 } from "@/lib/report-email";
 import { getReportStatus, sendReport, type ReportStatus } from "@/lib/report-status";
@@ -269,8 +270,9 @@ function SendReport({
     };
   }, []);
 
-  // The report goes to the first office on the route.
-  const officeId = verdict.authorities[0].id;
+  // The same rule as the server: the first office on the route with no
+  // condition and a confirmed email, so the preview names the office that gets it.
+  const officeId = reportOfficeId(verdict.authorities, getAuthority);
   // Built with exactly the inputs the server uses (no typed name), so the
   // preview is the text that is sent. The Yoruba draft is shown, never sent.
   const preview = useMemo(() => {

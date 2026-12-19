@@ -18,8 +18,8 @@ import {
   type ComplaintSession,
   type ComplaintVerdict,
 } from "./complaint";
-import type { AuthorityId, Demand, Status } from "./engine";
-import type { Authority, Register } from "./engine/schema";
+import type { AuthorityId, Demand, Route, Status } from "./engine";
+import type { Authority } from "./engine/schema";
 import { translate, type Language } from "./i18n";
 import { isReportRef } from "./report-ref";
 
@@ -43,7 +43,8 @@ export interface ReportSession {
 }
 
 export interface ReportEmailInput {
-  verdict: ComplaintVerdict;
+  /** is_sample: the rule's amount is a sample, so the email says so. */
+  verdict: ComplaintVerdict & { is_sample?: boolean };
   session: ReportSession;
   /** The office the message is addressed to. */
   authority: Pick<Authority, "id" | "name_en" | "name_yo">;
@@ -103,6 +104,12 @@ function anonymousDraft(input: ReportEmailInput, lang: Language): ReportDraft {
     line === NAME_PLACEHOLDER ? [anonymous] : line === PHONE_PLACEHOLDER ? [] : [line],
   );
   if (!lines.includes(anonymous)) lines.push(anonymous);
+  // A sample amount must not reach an office as if it were official: say so,
+  // just before the requests (which ask for the correct rate).
+  if (input.verdict.is_sample === true) {
+    const at = lines.indexOf(translate(lang, "complaint.requests"));
+    if (at !== -1) lines.splice(at, 0, translate(lang, "complaint.sample_note"), "");
+  }
   const body = lines
     .join("\n")
     .replaceAll(NAME_PLACEHOLDER, "")
@@ -142,13 +149,6 @@ export function reportRequestBody(session: ReportSession, officeId: AuthorityId)
   };
 }
 
-/** True when the register is sample data: its version says so, or any rule is a sample. */
-export function registerIsSample(register: Pick<Register, "version" | "rules">): boolean {
-  return (
-    register.version.toLowerCase().includes("sample") || register.rules.some((r) => r.is_sample)
-  );
-}
-
 const EMAIL = /^[^\s@<>,;"'?&#/:]+@[^\s@<>,;"'?&#/:]+\.[^\s@<>,;"'?&#/:]+$/;
 
 export function looksLikeEmail(value: string | null | undefined): value is string {
@@ -161,33 +161,76 @@ export type Recipient =
 
 type Env = Record<string, string | undefined>;
 
-/**
- * Who receives the report. The office itself ONLY when all of these hold:
- * REPORT_SEND_TO_OFFICES is "true", the office email is confirmed
- * (verify: false) with a source, and the register is not sample data
- * (AGENTS.md: only verified reporting channels; sample amounts must not
- * produce real complaints). Otherwise the Levy Check inbox in
- * REPORT_EMAIL_TO, which passes reports on. null when neither is usable.
- */
-export function chooseRecipient({
-  authority,
-  register,
-  env,
-}: {
-  authority: Pick<Authority, "id" | "contacts">;
-  register: Pick<Register, "version" | "rules">;
-  env: Env;
-}): Recipient | null {
-  const officesOn = env.REPORT_SEND_TO_OFFICES?.trim().toLowerCase() === "true";
+/** The office's email is confirmed: a valid address, verify: false and a source. */
+export function hasConfirmedEmail(authority: Pick<Authority, "contacts">): boolean {
   const email = authority.contacts.email;
-  const confirmed =
+  return (
     email.value !== null &&
     looksLikeEmail(email.value.trim()) &&
     email.verify === false &&
     typeof email.source === "string" &&
-    email.source.trim() !== "";
-  if (officesOn && confirmed && !registerIsSample(register)) {
-    return { kind: "office", email: email.value!.trim(), authority_id: authority.id as AuthorityId };
+    email.source.trim() !== ""
+  );
+}
+
+/**
+ * True when a report can go straight to this office: it is on the route with
+ * no condition (not "if named on the ticket", "if the first office does not
+ * fix it", "if threatened" or "for information") and its email is confirmed.
+ */
+export function canSendDirect(
+  routes: readonly Route[],
+  id: AuthorityId,
+  lookup: (id: AuthorityId) => Pick<Authority, "contacts">,
+): boolean {
+  const route = routes.find((r) => r.id === id);
+  return route !== undefined && route.condition === null && hasConfirmedEmail(lookup(id));
+}
+
+/**
+ * The office a report is addressed to, used by the browser (preview) and the
+ * server (send) alike, whatever REPORT_SEND_TO_OFFICES says, so the preview
+ * is always the text that is sent: the chosen office if a report can go
+ * straight to it (canSendDirect), else the first office on the route that
+ * can. When none can: the chosen office if it is on the route, else the first
+ * office (the reports desk then passes the report on).
+ */
+export function reportOfficeId(
+  routes: readonly Route[],
+  lookup: (id: AuthorityId) => Pick<Authority, "contacts">,
+  preferred?: AuthorityId,
+): AuthorityId {
+  if (preferred !== undefined && canSendDirect(routes, preferred, lookup)) return preferred;
+  const direct = routes.find((r) => canSendDirect(routes, r.id, lookup));
+  if (direct) return direct.id;
+  return preferred !== undefined && routes.some((r) => r.id === preferred) ? preferred : routes[0].id;
+}
+
+/**
+ * Who receives the report. The office itself when REPORT_SEND_TO_OFFICES is
+ * "true", the office is on the route with no condition (direct) and its email
+ * is confirmed (verify: false) with a source (AGENTS.md: only verified
+ * reporting channels). Otherwise the Levy Check inbox in REPORT_EMAIL_TO,
+ * which passes reports on. null when neither is usable. A report based on a
+ * sample amount says so in its text.
+ */
+export function chooseRecipient({
+  authority,
+  env,
+  direct,
+}: {
+  authority: Pick<Authority, "id" | "contacts">;
+  env: Env;
+  /** The office has no condition on the route (see canSendDirect). */
+  direct: boolean;
+}): Recipient | null {
+  const officesOn = env.REPORT_SEND_TO_OFFICES?.trim().toLowerCase() === "true";
+  if (officesOn && direct && hasConfirmedEmail(authority)) {
+    return {
+      kind: "office",
+      email: authority.contacts.email.value!.trim(),
+      authority_id: authority.id as AuthorityId,
+    };
   }
   const inbox = env.REPORT_EMAIL_TO?.trim();
   return looksLikeEmail(inbox) ? { kind: "inbox", email: inbox } : null;

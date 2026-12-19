@@ -12,7 +12,14 @@ import { evaluate, type AuthorityId, type Demand } from "../engine";
 import type { Authority, Register } from "../engine/schema";
 import { REGISTER, getAuthority } from "../engine/data";
 import { sendEmail, type SendEmailInput } from "../providers/brevo";
-import { buildReportEmail, chooseRecipient, isReportable, looksLikeEmail } from "../report-email";
+import {
+  buildReportEmail,
+  canSendDirect,
+  chooseRecipient,
+  isReportable,
+  looksLikeEmail,
+  reportOfficeId,
+} from "../report-email";
 import { makeReportRef } from "../report-ref";
 import {
   clientKey,
@@ -141,15 +148,21 @@ export async function handleReport(request: Request, deps: ReportDeps = {}) {
     return jsonError(400, "not_reportable");
   }
 
-  const officeId = parsed.data.office_id;
-  const authorityId: AuthorityId =
-    officeId !== undefined && verdict.authorities.some((r) => r.id === officeId)
-      ? officeId
-      : verdict.authorities[0].id;
+  // The office the report is addressed to: the same rule as the preview (an
+  // office with no condition on the route and a confirmed email, if any).
+  const authorityId: AuthorityId = reportOfficeId(
+    verdict.authorities,
+    authorityById,
+    parsed.data.office_id,
+  );
   const authority = authorityById(authorityId);
 
   const config = sendConfig(env);
-  const recipient = config ? chooseRecipient({ authority, register, env }) : null;
+  const recipient = config ? chooseRecipient({
+        authority,
+        env,
+        direct: canSendDirect(verdict.authorities, authorityId, authorityById),
+      }) : null;
   if (!config || !recipient) return jsonError(503, "not_configured");
 
   // Every limit is checked before the provider is called. A refused request
@@ -180,9 +193,10 @@ export async function handleReport(request: Request, deps: ReportDeps = {}) {
       to: recipient.email,
       subject: email.subject,
       text: email.text,
-      // An office can reply to the Levy Check reports desk. The desk itself
-      // gets no reply-to.
-      ...(recipient.kind === "office" ? { replyTo: config.inbox } : {}),
+      // An office can reply to the Levy Check reports desk, and the desk gets
+      // a hidden copy of every report sent to an office. The desk itself gets
+      // no reply-to and no copy.
+      ...(recipient.kind === "office" ? { replyTo: config.inbox, bcc: config.inbox } : {}),
     });
   } catch {
     return jsonError(502, "send_failed");

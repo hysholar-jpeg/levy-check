@@ -38,7 +38,7 @@ describe("privacy text", () => {
   it("says what Send report emails, and that nothing is kept on our server, in both languages", () => {
     for (const key of ["cases.local", "about.data_server"] as const) {
       expect(en[key], key).toContain(
-        "If you tap Send report, the report is emailed to the Levy Check reports desk without your name or phone number.",
+        "If you tap Send report, the report is emailed for you, without your name or phone number. It goes to the office we show, or to the Levy Check reports desk, which passes it on. The desk sees every report.",
       );
       expect(en[key], key).toContain("Nothing is kept on our server. There are no accounts.");
       expect(yo[key], key).toContain(yo["report.send"]);

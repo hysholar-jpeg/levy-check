@@ -29,6 +29,8 @@ export interface SendEmailInput {
   text: string;
   /** Where replies go. Left out of the request when not given. */
   replyTo?: string | null;
+  /** A hidden copy (the Levy Check inbox). Left out of the request when not given. */
+  bcc?: string | null;
 }
 
 /** Send one plain-text email. Resolves with Brevo's messageId (or "") on any 2xx answer. */
@@ -54,6 +56,7 @@ export async function sendEmail(
           subject: input.subject,
           textContent: input.text,
           ...(input.replyTo ? { replyTo: { email: input.replyTo } } : {}),
+          ...(input.bcc ? { bcc: [{ email: input.bcc }] } : {}),
         }),
         signal: controller.signal,
       });

@@ -4,17 +4,19 @@ import { describe, expect, it } from "vitest";
 import { NAME_PLACEHOLDER, PHONE_PLACEHOLDER, buildComplaint } from "@/lib/complaint";
 import { evaluate, type Demand } from "@/lib/engine";
 import { AUTHORITIES, REGISTER, getAuthority } from "@/lib/engine/data";
-import type { Authority, Register } from "@/lib/engine/schema";
+import type { Authority } from "@/lib/engine/schema";
 import en from "@/lib/i18n/en.json";
 import yo from "@/lib/i18n/yo.json";
 import {
   buildReportDrafts,
   buildReportEmail,
+  canSendDirect,
   chooseRecipient,
   isReportable,
-  registerIsSample,
+  reportOfficeId,
   reportRequestBody,
 } from "@/lib/report-email";
+import { buildPickDemand } from "@/lib/check-session";
 
 function demand(d: Partial<Demand>): Demand {
   return {
@@ -237,12 +239,6 @@ describe("isReportable", () => {
 });
 
 /** The register with no sample markers, for the "office" branch. */
-const realRegister: Register = {
-  ...REGISTER,
-  version: "1.0.0",
-  rules: REGISTER.rules.map((r) => ({ ...r, is_sample: false })),
-};
-
 /** An office whose email is confirmed (verify: false) with a source. */
 function verifiedOffice(over: Partial<Authority["contacts"]["email"]> = {}): Authority {
   return {
@@ -256,32 +252,31 @@ function verifiedOffice(over: Partial<Authority["contacts"]["email"]> = {}): Aut
 
 const INBOX = "reports@example.org";
 
-describe("registerIsSample", () => {
-  it("is true for the bundled register (sample version and sample rules)", () => {
-    expect(registerIsSample(REGISTER)).toBe(true);
-  });
-
-  it("is true when the version says sample, even if no rule is", () => {
-    expect(registerIsSample({ ...realRegister, version: "0.2.0-SAMPLE" })).toBe(true);
-  });
-
-  it("is true when any rule is a sample, even if the version is not", () => {
-    const rules = realRegister.rules.map((r, i) => (i === 0 ? { ...r, is_sample: true } : r));
-    expect(registerIsSample({ ...realRegister, rules })).toBe(true);
-  });
-
-  it("is false when neither the version nor any rule is a sample", () => {
-    expect(registerIsSample(realRegister)).toBe(false);
-  });
-});
-
 describe("chooseRecipient", () => {
   const officesOn = { REPORT_SEND_TO_OFFICES: "TRUE", REPORT_EMAIL_TO: INBOX };
 
-  it("sends to the office only when switched on, the email is confirmed with a source, and the register is real", () => {
-    expect(
-      chooseRecipient({ authority: verifiedOffice(), register: realRegister, env: officesOn }),
-    ).toEqual({ kind: "office", email: "office@example.gov.ng", authority_id: "A-KWIRS" });
+  it("sends to the office when switched on and the email is confirmed with a source", () => {
+    expect(chooseRecipient({ authority: verifiedOffice(), env: officesOn, direct: true })).toEqual({
+      kind: "office",
+      email: "office@example.gov.ng",
+      authority_id: "A-KWIRS",
+    });
+  });
+
+  it("sends to the office even while the register has sample amounts (the email says so)", () => {
+    expect(REGISTER.version).toContain("sample");
+    expect(chooseRecipient({ authority: ombud, env: officesOn, direct: true })).toEqual({
+      kind: "office",
+      email: "contactus@taxombud.gov.ng",
+      authority_id: "A-OMBUD",
+    });
+  });
+
+  it("uses the inbox when the office has a condition on the route (not direct)", () => {
+    expect(chooseRecipient({ authority: verifiedOffice(), env: officesOn, direct: false })).toEqual({
+      kind: "inbox",
+      email: INBOX,
+    });
   });
 
   it("uses the inbox when sending to offices is not switched on", () => {
@@ -289,8 +284,8 @@ describe("chooseRecipient", () => {
       expect(
         chooseRecipient({
           authority: verifiedOffice(),
-          register: realRegister,
           env: { REPORT_SEND_TO_OFFICES: value, REPORT_EMAIL_TO: INBOX },
+          direct: true,
         }),
         String(value),
       ).toEqual({ kind: "inbox", email: INBOX });
@@ -299,53 +294,139 @@ describe("chooseRecipient", () => {
 
   it("uses the inbox when the office email still needs checking (verify: true)", () => {
     expect(
-      chooseRecipient({
-        authority: verifiedOffice({ verify: true }),
-        register: realRegister,
-        env: officesOn,
-      }),
+      chooseRecipient({ authority: verifiedOffice({ verify: true }), env: officesOn, direct: true }),
     ).toEqual({ kind: "inbox", email: INBOX });
   });
 
-  it("uses the inbox when the office has no email or no source", () => {
-    expect(
-      chooseRecipient({
-        authority: verifiedOffice({ value: null, verify: true, source: null }),
-        register: realRegister,
-        env: officesOn,
-      }),
-    ).toEqual({ kind: "inbox", email: INBOX });
-    expect(
-      chooseRecipient({
-        authority: verifiedOffice({ source: null }),
-        register: realRegister,
-        env: officesOn,
-      }),
-    ).toEqual({ kind: "inbox", email: INBOX });
-  });
-
-  it("uses the inbox when the register is sample data", () => {
-    expect(
-      chooseRecipient({ authority: verifiedOffice(), register: REGISTER, env: officesOn }),
-    ).toEqual({ kind: "inbox", email: INBOX });
-  });
-
-  it("today every office in the data goes to the inbox, even with offices switched on", () => {
-    for (const authority of AUTHORITIES.authorities) {
+  it("uses the inbox when the office has no email, a bad email or no source", () => {
+    for (const over of [
+      { value: null, verify: true, source: null },
+      { source: null },
+      { source: "  " },
+      { value: "not an email" },
+    ]) {
       expect(
-        chooseRecipient({ authority, register: REGISTER, env: officesOn }),
-        authority.id,
+        chooseRecipient({ authority: verifiedOffice(over), env: officesOn, direct: true }),
+        JSON.stringify(over),
       ).toEqual({ kind: "inbox", email: INBOX });
     }
   });
 
+  it("with offices switched on, uses the confirmed emails in the data and the inbox for the others", () => {
+    const expected: Record<string, string> = {
+      "A-KWIRS": "helpdesk@kw-irs.com",
+      "A-OMBUD": "contactus@taxombud.gov.ng",
+      "A-PCC": "kwara@pcc.gov.ng",
+    };
+    for (const authority of AUTHORITIES.authorities) {
+      const email = expected[authority.id];
+      expect(chooseRecipient({ authority, env: officesOn, direct: true }), authority.id).toEqual(
+        email
+          ? { kind: "office", email, authority_id: authority.id }
+          : { kind: "inbox", email: INBOX },
+      );
+    }
+  });
+
   it("is null when there is no inbox and no office can be used", () => {
-    expect(chooseRecipient({ authority: ombud, register: REGISTER, env: {} })).toBeNull();
+    expect(chooseRecipient({ authority: ombud, env: {}, direct: true })).toBeNull();
     for (const bad of ["", "not an email", "a@b", "x y@z.com"]) {
       expect(
-        chooseRecipient({ authority: ombud, register: REGISTER, env: { REPORT_EMAIL_TO: bad } }),
+        chooseRecipient({ authority: ombud, env: { REPORT_EMAIL_TO: bad }, direct: true }),
         bad,
       ).toBeNull();
     }
+  });
+});
+
+describe("reportOfficeId", () => {
+  const routeOf = (
+    kind: Parameters<typeof buildPickDemand>[0]["demand_kind"],
+    amount: number | null,
+    over: Partial<Demand> = {},
+  ) => evaluate({ ...buildPickDemand({ demand_kind: kind, amount_ngn: amount }), ...over }, REGISTER).authorities;
+
+  it("is the first office on the route with no condition and a confirmed email", () => {
+    // Road sticker: Tax Ombud first, no condition.
+    expect(reportOfficeId(routeOf("road_sticker", 2000), getAuthority)).toBe("A-OMBUD");
+    // Checkpoint levy: Tax Ombud, Police (if threatened), KW-IRS (for information).
+    expect(reportOfficeId(routeOf("checkpoint_levy", 500), getAuthority)).toBe("A-OMBUD");
+    // Different amount with nobody named: KW-IRS and LG only "if named on the ticket", so the Tax Ombud.
+    expect(reportOfficeId(routeOf("daily_market_ticket", 500), getAuthority)).toBe("A-OMBUD");
+    // Association pit: KW-IRS first, no condition.
+    expect(reportOfficeId(routeOf("association_pit", 1000), getAuthority)).toBe("A-KWIRS");
+    // A KW-IRS officer named (photo or text path): KW-IRS.
+    expect(
+      reportOfficeId(routeOf("daily_market_ticket", 500, { collector_type: "kwirs_official", source: "text" }), getAuthority),
+    ).toBe("A-KWIRS");
+  });
+
+  it("never skips to an escalation office: a Local Government officer stays with the LG office (no email, so the desk passes it on)", () => {
+    const route = routeOf("daily_market_ticket", 500, { collector_type: "lg_official", source: "text" });
+    expect(route.map((r) => [r.id, r.condition])).toEqual([
+      ["A-LG", null],
+      ["A-OMBUD", "if_no_fix"],
+    ]);
+    expect(reportOfficeId(route, getAuthority)).toBe("A-LG");
+    expect(canSendDirect(route, "A-LG", getAuthority)).toBe(false);
+    expect(canSendDirect(route, "A-OMBUD", getAuthority)).toBe(false);
+  });
+
+  it("keeps a chosen office only when a report can go straight to it", () => {
+    // Pit: KW-IRS and the Tax Ombud both have no condition.
+    expect(reportOfficeId(routeOf("association_pit", 1000), getAuthority, "A-OMBUD")).toBe("A-OMBUD");
+    // Road sticker: KW-IRS is only "for information", Police has no email, LG is not on the route.
+    for (const id of ["A-KWIRS", "A-POLICE", "A-LG"] as const) {
+      expect(reportOfficeId(routeOf("road_sticker", 2000), getAuthority, id), id).toBe("A-OMBUD");
+    }
+  });
+
+  it("falls back to the chosen office, then the first office, when no office can take a report directly", () => {
+    const noEmail = (id: Parameters<typeof getAuthority>[0]): Authority => {
+      const a = getAuthority(id);
+      return { ...a, contacts: { ...a.contacts, email: { value: null, verify: true, source: null } } };
+    };
+    const route = routeOf("road_sticker", 2000);
+    expect(reportOfficeId(route, noEmail)).toBe("A-OMBUD");
+    expect(reportOfficeId(route, noEmail, "A-KWIRS")).toBe("A-KWIRS");
+    expect(reportOfficeId(route, noEmail, "A-LG")).toBe("A-OMBUD");
+  });
+});
+
+describe("sample amounts in the report email", () => {
+  const sampleDemand = buildPickDemand({ demand_kind: "daily_market_ticket", amount_ngn: 500 });
+  const sampleVerdict = evaluate(sampleDemand, REGISTER);
+  const input = {
+    verdict: sampleVerdict,
+    session: { demand: sampleDemand, date_iso: "2026-12-19" },
+    authority: getAuthority("A-KWIRS"),
+  };
+
+  it("says the list uses sample amounts, just before the requests, when the rule's amount is a sample", () => {
+    expect(sampleVerdict.status).toBe("AMOUNT_DIFFERS");
+    expect(sampleVerdict.is_sample).toBe(true);
+    const lines = buildReportEmail(input).text.split("\n");
+    const note = lines.indexOf(en["complaint.sample_note"]);
+    expect(note).toBeGreaterThan(-1);
+    expect(lines[note + 1]).toBe("");
+    expect(lines[note + 2]).toBe(en["complaint.requests"]);
+    const yoLines = buildReportDrafts(input).yo.body.split("\n");
+    expect(yoLines).toContain(yo["complaint.sample_note"]);
+  });
+
+  it("has no sample note when the rule is not a sample (T04, B-STICK)", () => {
+    expect(t04Verdict.is_sample).toBe(false);
+    const email = buildReportEmail({ verdict: t04Verdict, session: t04Session, authority: ombud });
+    expect(email.text).not.toContain(en["complaint.sample_note"]);
+  });
+
+  it("does not add the note to the drafts people copy themselves", () => {
+    const draft = buildComplaint({
+      verdict: sampleVerdict,
+      session: { trade: null, demand: sampleDemand, demand_name: null, date_iso: "2026-12-19" },
+      authority: getAuthority("A-KWIRS"),
+      lang: "en",
+    });
+    expect(draft.body).not.toContain(en["complaint.sample_note"]);
   });
 });

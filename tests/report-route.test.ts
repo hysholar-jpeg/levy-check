@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPickDemand } from "@/lib/check-session";
 import { evaluate, type Demand } from "@/lib/engine";
 import { REGISTER, getAuthority } from "@/lib/engine/data";
-import type { Authority, Register } from "@/lib/engine/schema";
 import type { SendEmailInput } from "@/lib/providers/brevo";
 import { SendError } from "@/lib/providers/brevo";
 import { buildReportEmail } from "@/lib/report-email";
@@ -94,7 +93,7 @@ describe("isReportSendingAvailable", () => {
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_TO: "not-an-email" })).toBe(false);
   });
 
-  it("is false with offices switched on but no inbox (no office email is confirmed and the register is sample)", () => {
+  it("is false with offices switched on but no inbox (the inbox gets a copy of every report)", () => {
     expect(
       isReportSendingAvailable({ ...env, REPORT_EMAIL_TO: "", REPORT_SEND_TO_OFFICES: "true" }),
     ).toBe(false);
@@ -165,28 +164,12 @@ describe("POST /api/report", () => {
     expect(text).not.toContain(INBOX);
   });
 
-  it("to an office: its confirmed email, with REPORT_EMAIL_TO as reply-to", async () => {
-    // Only possible with a real (not sample) register and a confirmed office email.
-    const realRegister: Register = {
-      ...REGISTER,
-      version: "1.0.0",
-      rules: REGISTER.rules.map((r) => ({ ...r, is_sample: false })),
-    };
-    const confirmed = (id: Parameters<typeof getAuthority>[0]): Authority => {
-      const a = getAuthority(id);
-      return {
-        ...a,
-        contacts: {
-          ...a.contacts,
-          email: { value: "office@example.gov.ng", verify: false, source: "Official site" },
-        },
-      };
-    };
+  it("to an office: the office's confirmed email from the data, with a copy and reply-to to REPORT_EMAIL_TO", async () => {
+    // The bundled data, sample amounts and all: the Tax Ombud's email is confirmed.
     const sent: SendEmailInput[] = [];
     const res = await handleReport(post(body()), {
       env: { ...env, REPORT_SEND_TO_OFFICES: "true" },
       sender: fakeSender(sent),
-      data: { register: realRegister, getAuthority: confirmed },
     });
     expect(res.status).toBe(200);
     const json = await res.json();
@@ -196,23 +179,82 @@ describe("POST /api/report", () => {
       authority_id: "A-OMBUD",
       ref: expect.stringMatching(REF),
     });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("contactus@taxombud.gov.ng");
+    expect(sent[0].replyTo).toBe(INBOX);
+    expect(sent[0].bcc).toBe(INBOX);
+    expect(sent[0].from).toBe(FROM);
+    expect(sent[0].text.startsWith(`To: ${getAuthority("A-OMBUD").name_en}`)).toBe(true);
     expect(sent[0].subject.startsWith(`[${json.ref}] `)).toBe(true);
     expect(sent[0].text.endsWith(`\nReference: ${json.ref}`)).toBe(true);
-    expect(sent).toHaveLength(1);
-    expect(sent[0].to).toBe("office@example.gov.ng");
-    expect(sent[0].replyTo).toBe(INBOX);
-    expect(sent[0].from).toBe(FROM);
-    expect(JSON.stringify(json)).not.toContain(INBOX);
+    const answer = JSON.stringify(json);
+    expect(answer).not.toContain(INBOX);
+    expect(answer).not.toContain("taxombud");
 
-    // Offices switched off: the inbox, and no reply-to.
+    // Offices switched off: the inbox only, no reply-to and no copy.
     const inbox: SendEmailInput[] = [];
-    await handleReport(post(body()), {
-      env,
-      sender: fakeSender(inbox),
-      data: { register: realRegister, getAuthority: confirmed },
-    });
+    await handleReport(post(body()), { env, sender: fakeSender(inbox) });
     expect(inbox[0].to).toBe(INBOX);
     expect(inbox[0]).not.toHaveProperty("replyTo");
+    expect(inbox[0]).not.toHaveProperty("bcc");
+  });
+
+  it("sends to the first office on the route with a confirmed email, and addresses the email to it", async () => {
+    const officesOn = { ...env, REPORT_SEND_TO_OFFICES: "true" };
+    const cases: [Demand, string | undefined, string, string][] = [
+      // Police has no email: the Tax Ombud gets it.
+      [t04, "A-POLICE", "A-OMBUD", "contactus@taxombud.gov.ng"],
+      // KW-IRS is only "for information" on the T04 route: the Tax Ombud.
+      [t04, "A-KWIRS", "A-OMBUD", "contactus@taxombud.gov.ng"],
+      // Checkpoint levy: Tax Ombud first.
+      [buildPickDemand({ demand_kind: "checkpoint_levy", amount_ngn: 500 }), undefined, "A-OMBUD", "contactus@taxombud.gov.ng"],
+      // Different amount, nobody named: KW-IRS only "if named on the ticket", so the Tax Ombud.
+      [buildPickDemand({ demand_kind: "daily_market_ticket", amount_ngn: 500 }), "A-KWIRS", "A-OMBUD", "contactus@taxombud.gov.ng"],
+      // Association pit: KW-IRS, no condition.
+      [buildPickDemand({ demand_kind: "association_pit", amount_ngn: 1000 }), undefined, "A-KWIRS", "helpdesk@kw-irs.com"],
+    ];
+    for (const [i, [demand, officeId, expectedId, expectedEmail]] of cases.entries()) {
+      const sent: SendEmailInput[] = [];
+      const res = await handleReport(
+        post(body({ demand, office_id: officeId }), { "x-forwarded-for": `198.51.100.${i + 1}` }),
+        { env: officesOn, sender: fakeSender(sent) },
+      );
+      const json = await res.json();
+      expect(json.authority_id, `${demand.demand_kind} ${officeId}`).toBe(expectedId);
+      expect(sent[0].to).toBe(expectedEmail);
+      expect(sent[0].text.startsWith(`To: ${getAuthority(expectedId as "A-OMBUD").name_en}`)).toBe(true);
+    }
+  });
+
+  it("a Local Government officer's demand goes to the reports desk even with offices on (no LG email, no skipping to the Ombud)", async () => {
+    const lgDemand: Demand = {
+      ...buildPickDemand({ demand_kind: "daily_market_ticket", amount_ngn: 500 }),
+      collector_type: "lg_official",
+      source: "text",
+    };
+    for (const mode of ["true", "false"]) {
+      const sent: SendEmailInput[] = [];
+      const res = await handleReport(
+        post(body({ demand: lgDemand, office_id: undefined }), { "x-forwarded-for": `192.0.2.${mode === "true" ? 1 : 2}` }),
+        { env: { ...env, REPORT_SEND_TO_OFFICES: mode }, sender: fakeSender(sent) },
+      );
+      const json = await res.json();
+      expect(json.to, mode).toBe("inbox");
+      expect(json.authority_id, mode).toBe("A-LG");
+      expect(sent[0].to).toBe(INBOX);
+      expect(sent[0].text.startsWith(`To: ${getAuthority("A-LG").name_en}`)).toBe(true);
+    }
+  });
+
+  it("a sample-amount report says so in the email it sends", async () => {
+    const sent: SendEmailInput[] = [];
+    await handleReport(
+      post(body({ demand: buildPickDemand({ demand_kind: "daily_market_ticket", amount_ngn: 500 }), office_id: undefined })),
+      { env: { ...env, REPORT_SEND_TO_OFFICES: "true" }, sender: fakeSender(sent) },
+    );
+    expect(sent[0].to).toBe("contactus@taxombud.gov.ng");
+    expect(sent[0].text).toContain("sample");
+    expect(sent[0].text).toContain("not the official schedule");
   });
 
   it("gives every sent report a reference number with the UTC send date, in the subject and the body", async () => {
@@ -264,14 +306,22 @@ describe("POST /api/report", () => {
     expect(JSON.stringify(await refused.json())).not.toContain("LC-");
   });
 
-  it("addresses the chosen office when it is on the route, else the first office", async () => {
+  it("addresses the chosen office when a report can go straight to it, else the first office that can", async () => {
     const sent: SendEmailInput[] = [];
+    const pit = buildPickDemand({ demand_kind: "association_pit", amount_ngn: 1000 });
+    const ombud = await handleReport(post(body({ demand: pit, office_id: "A-OMBUD" })), {
+      env,
+      sender: fakeSender(sent),
+    });
+    expect((await ombud.json()).authority_id).toBe("A-OMBUD");
+    expect(sent[0].text).toContain(getAuthority("A-OMBUD").name_en);
+
+    // KW-IRS is only "for information" for a road sticker.
     const kwirs = await handleReport(post(body({ office_id: "A-KWIRS" })), {
       env,
       sender: fakeSender(sent),
     });
-    expect((await kwirs.json()).authority_id).toBe("A-KWIRS");
-    expect(sent[0].text).toContain(getAuthority("A-KWIRS").name_en);
+    expect((await kwirs.json()).authority_id).toBe("A-OMBUD");
 
     const notRouted = await handleReport(post(body({ office_id: "A-LG" })), {
       env,
@@ -279,7 +329,8 @@ describe("POST /api/report", () => {
     });
     expect((await notRouted.json()).authority_id).toBe("A-OMBUD");
 
-    const none = await handleReport(post(body({ office_id: undefined })), {
+    // A fourth send from another phone (the limit is 3 per phone).
+    const none = await handleReport(post(body({ office_id: undefined }), { "x-forwarded-for": "203.0.113.99" }), {
       env,
       sender: fakeSender(sent),
     });

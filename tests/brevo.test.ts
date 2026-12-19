@@ -80,6 +80,19 @@ describe("sendEmail (Brevo)", () => {
     }
   });
 
+  it("adds a bcc copy only when a copy address is given", async () => {
+    const withCopy = created();
+    await sendEmail({ ...input, bcc: "desk@example.org" }, withCopy as unknown as typeof fetch);
+    expect(JSON.parse(String(call(withCopy)[1].body)).bcc).toEqual([{ email: "desk@example.org" }]);
+
+    for (const bcc of [undefined, null, ""]) {
+      const without = created();
+      await sendEmail({ ...input, bcc }, without as unknown as typeof fetch);
+      const body = JSON.parse(String(call(without)[1].body));
+      expect(body, String(bcc)).not.toHaveProperty("bcc");
+    }
+  });
+
   it("throws provider_error on a non-2xx answer, without the key, body or addresses", async () => {
     for (const status of [400, 401, 403, 429, 500]) {
       const fetchMock = vi.fn(
