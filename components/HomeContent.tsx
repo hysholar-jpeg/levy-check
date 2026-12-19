@@ -69,10 +69,10 @@ export function HomeContent() {
       </section>
 
       <div className="mx-auto -mt-10 w-full max-w-xl px-4">
-        <div className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-3 shadow-lg">
+        <div className="home-card flex flex-col gap-3 rounded-2xl border border-line bg-white p-3">
           <Link
             href="/check"
-            className="flex min-h-18 items-center gap-3 rounded-xl bg-teal px-3 py-3 sm:px-4 text-white hover:brightness-95 active:brightness-90"
+            className="home-press flex min-h-18 items-center gap-3 rounded-xl bg-teal px-3 py-3 text-white sm:px-4"
           >
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/15">
               <ClipboardCheckIcon className="h-7 w-7" />

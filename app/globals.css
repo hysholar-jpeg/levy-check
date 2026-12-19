@@ -46,3 +46,15 @@ body {
     radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px);
   background-size: auto, 18px 18px;
 }
+
+/* Home action card and press state. Plain CSS here instead of Tailwind's
+   shadow and filter utilities keeps the stylesheet smaller for slow data. */
+.home-card {
+  box-shadow: 0 10px 24px -8px rgb(14 34 56 / 0.25);
+}
+.home-press:hover {
+  filter: brightness(0.95);
+}
+.home-press:active {
+  filter: brightness(0.9);
+}
