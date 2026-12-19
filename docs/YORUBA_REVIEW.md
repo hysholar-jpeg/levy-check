@@ -2,9 +2,9 @@
 
 Every user-facing string in the app, English beside the Yoruba draft. The Yoruba was drafted by the build agent (an AI) and **has not been checked by a Yoruba speaker yet**.
 
-How to review: read each Yoruba line. If it is wrong or unnatural, write the better version in the last column. Send the file back and the agent will copy your fixes into `lib/i18n/yo.json`. Words in `{curly brackets}` are filled in by the app: keep them exactly as they are. Names of offices, rules and sources may stay in English.
+How to review: read each Yoruba line. If it is wrong or unnatural, write the better version in the last column. Send the file back and the agent will copy your fixes into `lib/i18n/yo.json`. Words in `{curly brackets}` are filled in by the app: keep them exactly as they are. Names of offices, rules and sources may stay in English. Questions about specific words are in `docs/LOG.md`, "Yoruba strings to review".
 
-293 strings. Start with the ones marked **NEW** (the two-question check and Send report, added on 19 Dec), then the result screen (keys starting `headline.`, `status.`, `result.`, `flag.`, `note.`) and the complaint message (`complaint.`), because users act on those.
+301 strings. Start with the ones marked **NEW** (the two-question check, Send report and voice input, added on 18 and 19 Dec), then the result screen (keys starting `headline.`, `status.`, `result.`, `flag.`, `note.`) and the complaint message (`complaint.`), because users act on those.
 
 | Key | English | Yoruba draft | Your fix |
 |---|---|---|---|
@@ -32,6 +32,14 @@ How to review: read each Yoruba line. If it is wrong or unnatural, write the bet
 | `report.sent_saved` **NEW** | Saved in My Cases on this phone. | A ti fi pamọ́ sí Àwọn Ẹ̀sùn Mi lórí fóònù yìí. | |
 | `report.sent_title` **NEW** | Your report has been sent. | A ti fi ẹ̀sùn rẹ ránṣẹ́. | |
 | `report.yo_only_help` **NEW** | This Yoruba text is only to help you read the message. Only the English message is sent. | Ọ̀rọ̀ Yorùbá yìí wà láti ràn ọ́ lọ́wọ́ láti ka ìfiránṣẹ́ náà nìkan. Ọ̀rọ̀ Gẹ̀ẹ́sì nìkan ni a ó fi ránṣẹ́. | |
+| `scan.voice_denied` **NEW** | The microphone is blocked. Allow the microphone for this site in your browser, or type instead. | A ti dí gbohùngbohùn. Gba gbohùngbohùn láàyè fún ojú-òpó yìí nínú aṣàwákiri rẹ, tàbí kọ ọ́ dípò. | |
+| `scan.voice_failed` **NEW** | Voice did not work. Please type instead. | Ohùn kò ṣiṣẹ́. Jọ̀wọ́ kọ ọ́ dípò. | |
+| `scan.voice_hint` **NEW** | Speak in English. Check the words in the box before you tap Read my message. | Sọ̀rọ̀ ní èdè Gẹ̀ẹ́sì. Ṣàyẹ̀wò àwọn ọ̀rọ̀ inú àpótí náà kí o tó tẹ Ka ọ̀rọ̀ mi. | |
+| `scan.voice_listening` **NEW** | Listening. Speak in English. | À ń gbọ́. Sọ̀rọ̀ ní èdè Gẹ̀ẹ́sì. | |
+| `scan.voice_no_speech` **NEW** | We did not hear anything. Tap the microphone button and try again. | A kò gbọ́ nǹkankan. Tẹ bọ́tìnì gbohùngbohùn kí o tún gbìyànjú. | |
+| `scan.voice_privacy` **NEW** | Your phone's browser turns your voice into words and may send the sound to its maker (Chrome sends it to Google). We never receive or keep the sound. | Ẹ̀rọ aṣàwákiri fóònù rẹ ló ń sọ ohùn rẹ di ọ̀rọ̀, ó sì lè fi ohùn náà ránṣẹ́ sí olùṣe é (Chrome máa ń fi ránṣẹ́ sí Google). A kò ní gba ohùn náà, a kò sì ní tọ́jú rẹ̀. | |
+| `scan.voice_start` **NEW** | Speak instead of typing | Sọ̀rọ̀ dípò kíkọ | |
+| `scan.voice_stop` **NEW** | Stop | Dáwọ́ dúró | |
 | `flag.collector_not_authorised` | This collector type is not listed for this levy. | Irú agbowó yìí kò sí lára àwọn tí a kọ sílẹ̀ fún owó yìí. | |
 | `flag.collector_unclear` | Ask for the written demand notice. It should say who issued it. | Béèrè ìwé ìbéèrè owó. Ó yẹ kí ó sọ ẹni tí ó fi ránṣẹ́. | |
 | `flag.no_receipt` | Ask for an official receipt. | Béèrè rìsíìtì ti ìjọba. | |

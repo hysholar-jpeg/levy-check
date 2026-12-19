@@ -11,10 +11,10 @@ Levy Check: is this levy approved, and where do you report it if not?
 ## Description (limit 600 characters)
 
 ```text
-Traders, shop owners and keke riders in Kwara face many levies and often can't tell which are approved, how to pay, or where to complain. Levy Check is a mobile web guide in English and Yoruba: tap what you were asked to pay for and how much, and it checks the demand against a register of approved levies and banned collections (sample data here), explains the rule behind its answer and says when it is unsure. Then it shows how to pay officially, or sends an anonymous drafted report in one tap. Tested on 16 sample cases, 11 end to end. I directed an AI agent step by step and logged my fixes.
+Traders, shop owners and keke riders in Kwara face many levies and often can't tell which are approved, how to pay, or where to complain. Levy Check is a mobile web guide in English and Yoruba: tap what you were asked to pay for and how much, and it checks the demand against a register of approved levies and banned collections (sample data here), explains the rule behind its answer and says when it is unsure. Then it shows how to pay officially, or sends an anonymous drafted report in one tap. Tested on 16 sample cases, 14 end to end. I directed an AI agent step by step and logged my fixes.
 ```
 
-Before submitting, make sure every claim in it is true on the live link (597 characters now, limit 600). "Sends an anonymous drafted report in one tap" is true only once the Brevo settings are in Vercel and one test report has arrived; until then, change it to "or drafts a report for the right office" and recount. "Tested on 16 sample cases, 11 end to end" matches the README table: T09 to T13 need an AI key and are tested only in their rule and route parts. Photo reading needs an AI key; the description does not promise it.
+Before submitting, make sure every claim in it is true on the live link (597 characters now, limit 600). "Sends an anonymous drafted report in one tap" is true only once the Brevo settings are in Vercel and one test report has arrived; until then, change it to "or drafts a report for the right office" and recount. "Tested on 16 sample cases, 14 end to end" matches the README table: T01 to T08 and T14 to T16 pass in the browser, T11 to T13 passed live with AI on, and T09 and T10 (photos) are tested only in their rule and mapping parts. The description does not promise photo reading: no photo has been read live yet, so run T09 and T10 on a phone before you mention photos.
 
 ## Links
 
@@ -23,9 +23,10 @@ Before submitting, make sure every claim in it is true on the live link (597 cha
 
 ## Tools used (the rules require naming them)
 
-- Build agent: Claude Code (cloud session) [add the model name shown in your session], directing sub-agents for parallel build waves and reviews.
-- Planning: [the tool you used to write the Build Pack before the event].
-- Runtime model the app calls: none in the demo unless you set `AI_PROVIDER`, `AI_MODEL` and `AI_API_KEY` in Vercel. The code supports Anthropic (Claude).
+- Build agent: Claude Code (cloud session) running Claude Opus 5.5 (the model named in the commit trailers), directing sub-agents for parallel build waves and reviews.
+- Planning: ChatGPT (OpenAI), used before the event to write the Build Pack (`docs/BRIEF.md`).
+- Runtime model the app calls: Anthropic Claude `claude-opus-5-5` (set in `AI_MODEL`), through `lib/ai.ts` on the server only, for two jobs: reading a photo or message into fields, and drafting the complaint message. It never decides a verdict; fixed rules in code do. AI is switched on in the live deployment; with it off the app still works through the question path and template messages.
+- Speech to text (optional, English only): the microphone button on the scan screen uses the browser's own speech recognition. In Chrome that is Google's service, called by the browser, not by our server. The app never records, receives or stores the sound.
 
 ## Five slides (PDF)
 
@@ -41,6 +42,8 @@ Before submitting, make sure every claim in it is true on the live link (597 cha
 - An agent found that the question pages were loading a 113 KB validation library they did not need; it moved the word lists out so phones on slow data load less.
 - The offline mode hung on install because pages that did not exist yet were left unread; the fix reads every response and adds a 5-second time limit, then the airplane-mode test (T14) passed.
 - You chose the Build Pack over an earlier starter brief that was already in the GitHub repo; the agent stopped and asked instead of picking.
+- A test on a real phone showed the photo button only opened the camera, with no way to choose a photo from the gallery. One attribute (`capture`) on the file input forced it; removing it fixed it (commit 2ce2e86).
+- Asked to add voice input for English, Yoruba and Pidgin, the agent first checked what speech-to-text can do. Mixed English-Yoruba speech is unreliable in every system found, so you chose English only, using the browser's own recognition (no server, no key). The words land in the text box so a person can correct a misheard amount before anything is checked.
 
 ## Two-minute video script
 
