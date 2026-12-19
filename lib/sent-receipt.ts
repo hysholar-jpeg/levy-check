@@ -122,6 +122,11 @@ export interface SentStore {
   save(receipt: SentReceipt): void;
   /** The saved receipt, or null. Same object while the saved value is unchanged. */
   load(): SentReceipt | null;
+  /**
+   * Called after every save. Next.js keeps the confirmation page in memory
+   * (hidden) after you leave it, so it must hear about the next report.
+   */
+  subscribe(onChange: () => void): () => void;
 }
 
 /**
@@ -132,6 +137,7 @@ export interface SentStore {
 export function createSentStore(getStorage: () => SentStorageLike): SentStore {
   let memory: string | null = null;
   let cache: { raw: string | null; receipt: SentReceipt | null } | null = null;
+  const listeners = new Set<() => void>();
 
   const readRaw = (): string | null => {
     try {
@@ -150,12 +156,19 @@ export function createSentStore(getStorage: () => SentStorageLike): SentStore {
       } catch {
         // Kept in memory for this visit.
       }
+      listeners.forEach((fn) => fn());
     },
     load() {
       const raw = readRaw();
       if (cache && cache.raw === raw) return cache.receipt;
       cache = { raw, receipt: parseSentReceipt(raw) };
       return cache.receipt;
+    },
+    subscribe(onChange) {
+      listeners.add(onChange);
+      return () => {
+        listeners.delete(onChange);
+      };
     },
   };
 }

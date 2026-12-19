@@ -11,8 +11,9 @@ import { useI18n } from "@/lib/i18n/provider";
 import { getBrowserSentStore, type SentReceipt } from "@/lib/sent-receipt";
 import { StatusIcon } from "./StatusIcon";
 
-// The receipt does not change while this page is open.
-const subscribe = () => () => {};
+// Next.js keeps this page hidden in memory after you leave it, so it listens
+// for the next sent report instead of showing the old one.
+const subscribe = (onChange: () => void) => getBrowserSentStore().subscribe(onChange);
 const readReceipt = () => getBrowserSentStore().load();
 // On the server (and during hydration) the receipt is not known yet.
 const readOnServer = () => undefined;
@@ -42,7 +43,8 @@ export function SentView() {
     );
   }
 
-  return <Sent receipt={receipt} />;
+  // A new report gets a fresh page (focus, Copy button), keyed by its send time.
+  return <Sent key={`${receipt.sent_at} ${receipt.ref ?? ""}`} receipt={receipt} />;
 }
 
 function Sent({ receipt }: { receipt: SentReceipt }) {

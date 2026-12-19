@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -146,7 +147,15 @@ function Report({ session, verdict }: { session: CheckSession; verdict: Verdict 
           {t("report.loading")}
         </p>
       ) : mode === "send" ? (
-        <SendReport session={session} verdict={verdict} savedCaseId={() => savedHere.current}>
+        <SendReport
+          session={session}
+          verdict={verdict}
+          savedCaseId={() => savedHere.current}
+          onSent={() => {
+            // A later send from this screen is a new report with its own case.
+            savedHere.current = null;
+          }}
+        >
           {calm}
         </SendReport>
       ) : (
@@ -222,12 +231,15 @@ function SendReport({
   session,
   verdict,
   savedCaseId,
+  onSent,
   children,
 }: {
   session: CheckSession;
   verdict: Verdict;
   /** The case already saved on this screen with Save to My Cases, or null. */
   savedCaseId: () => string | null;
+  /** Called once the report is sent and saved. */
+  onSent: () => void;
   /** Shown under the button, above the preview. */
   children: ReactNode;
 }) {
@@ -236,6 +248,24 @@ function SendReport({
   const online = useSyncExternalStore(subscribeOnline, readOnline, readOnlineOnServer);
   const [phase, setPhase] = useState<SendPhase>("idle");
   const busy = useRef(false);
+
+  // Next.js keeps this screen hidden in memory after it opens /report/sent
+  // (React Activity). The button stays on "Sending…" until the screen is
+  // hidden, so it cannot be tapped twice; then it is reset, so the screen is
+  // ready if it is opened again.
+  const shown = useRef(false);
+  const resetOnHide = useRef(false);
+  useLayoutEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+      if (resetOnHide.current) {
+        resetOnHide.current = false;
+        busy.current = false;
+        setPhase("idle");
+      }
+    };
+  }, []);
 
   // The report goes to the first office on the route.
   const officeId = verdict.authorities[0].id;
@@ -254,6 +284,8 @@ function SendReport({
     if (busy.current || !online) return;
     busy.current = true;
     setPhase("sending");
+    // Fetch the confirmation page while the report is being sent.
+    router.prefetch("/report/sent");
     const outcome = await sendReport(reportRequestBody(session, officeId));
     if (outcome.kind !== "sent") {
       busy.current = false;
@@ -289,6 +321,14 @@ function SendReport({
     getBrowserSentStore().save(
       makeSentReceipt({ outcome, authorityId: sentId, verdict, demand: session.demand, caseId, sentAt }),
     );
+    onSent();
+    if (shown.current) {
+      resetOnHide.current = true;
+    } else {
+      // Already hidden (the person left while it was sending): reset now.
+      busy.current = false;
+      setPhase("idle");
+    }
     // Replace, not push: the phone's Back button cannot return to Send.
     router.replace("/report/sent");
   };

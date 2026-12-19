@@ -160,6 +160,23 @@ describe("createSentStore", () => {
     expect(store.load()).toBeNull();
   });
 
+  it("tells subscribers when a new receipt is saved, until they unsubscribe", () => {
+    const store = createSentStore(() => fakeStorage());
+    let calls = 0;
+    const stop = store.subscribe(() => {
+      calls++;
+    });
+    store.save(receipt);
+    expect(calls).toBe(1);
+    const second = { ...receipt, ref: "LC-261219-ABCD", sent_at: "2026-12-19T09:00:00.000Z" };
+    store.save(second);
+    expect(calls).toBe(2);
+    expect(store.load()).toEqual(second);
+    stop();
+    store.save(receipt);
+    expect(calls).toBe(2);
+  });
+
   it("keeps the receipt in memory when storage is blocked", () => {
     const store = createSentStore(() => {
       throw new Error("blocked");
