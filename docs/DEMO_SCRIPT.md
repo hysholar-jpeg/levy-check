@@ -1,6 +1,6 @@
 # Demo script
 
-How to show Levy Check in two minutes: on video, or live at the judges' table. Written on 19 Dec 2026, for the live site as it is now: sending is switched off, so the Report screen has **Copy, WhatsApp, Email and Open in Gmail**, and no Send report button.
+How to show Levy Check: a 2-minute video, a 3-minute live demo if you are a finalist, or at the stand. Written on 19 Dec 2026, for the live site as it is now: sending is switched off, so the Report screen has **Copy, WhatsApp, Email and Open in Gmail**, and no Send report button.
 
 ## Before you start (10 minutes)
 
@@ -28,9 +28,27 @@ How to show Levy Check in two minutes: on video, or live at the judges' table. W
 
 Say "sample data" once, clearly. If the AI part fails on the day (no internet, or the model is slow), skip the 0:45 row and use the two-question check for a road sticker instead: **Check a demand**, **A road sticker**, **I don't know the amount**. It gives the same Not allowed answer without AI.
 
-## Live demo at the table
+## Three-minute live demo (if you are a finalist)
 
-Use the same taps as the video, in this order, and stop after each answer so the judge can read it:
+From BRIEF section 14: the same story as the video, on your live phone. Open on the problem in one sentence, do T02 then T04 live, show the Yoruba draft, then the test table and one fix story. Keep the recorded video ready in case the internet fails.
+
+Before you go on stage: phone on the home screen in English, the README test table open on the laptop, the 2-minute video saved on both, and a mobile hotspot ready.
+
+| Time | What to tap | What to say |
+|---|---|---|
+| 0:00 to 0:20 | Home screen | "In Kwara, a trader at the market gate is asked for money. Is it approved? Is the amount right? If not, where do they report it safely? Levy Check answers in two taps." |
+| 0:20 to 0:50 | **Check a demand**, **Daily market ticket**, type **1000**, **See the answer** (this is T02). Point at the rule and the source | "The levy exists, but the amount is different. Our list says N200 a day. It names the rule, L-DT, and where it comes from. These amounts are sample figures until the official schedule is loaded, and the app says so." |
+| 0:50 to 1:25 | Home, **Photo, message or voice**. Type: *They said I must pay N2,000 for road sticker*. **Read my message**, show what it read, **Confirm** (this is T04) | "The AI only reads the message into a few fields, and I can correct them. Then fixed rules decide. Road stickers are banned, and it cites the Joint Revenue Board." |
+| 1:25 to 2:00 | **Report this**. Show the safety note and the offices in order, scroll to the English and Yorùbá drafts, tap **Open in Gmail**, show the To line, close without sending | "It tells people not to confront anyone. It lists the offices in order, and writes the report in English and Yorùbá, addressed with the email from the office's own website. The trader presses Send." |
+| 2:00 to 2:15 | Tap **Yorùbá** at the top | "Every screen works in Yorùbá too." |
+| 2:15 to 2:45 | Laptop: the README test table, then `docs/LOG.md` | "I built this alone, directing an AI agent phase by phase. All sixteen test cases pass, and 329 automated tests. One fix: when I asked the AI to just produce the offices' emails, it refused to invent them, and we found them on the official websites instead." |
+| 2:45 to 3:00 | Home screen and the link | "Next: load the official schedule and pilot with a market association in Ilorin. Levy Check: know before you pay. levy-check.vercel.app" |
+
+If you are behind at 2:00, skip the Yorùbá row. If the AI is slow at 0:50, say so calmly and use the two questions instead: **Check a demand**, **A road sticker**, **I don't know the amount**. It gives the same Not allowed answer without AI. Rehearse twice with a timer.
+
+## Demo at the stand or the judges' table
+
+Use the same taps, and stop after each answer so the judge can read it:
 
 1. Daily market ticket, N200: on the approved list.
 2. Daily market ticket, N1,000: different amount, with the rule and source.
