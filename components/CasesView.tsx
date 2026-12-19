@@ -113,6 +113,11 @@ function CaseItem({ saved }: { saved: Case }) {
       <p className="text-base text-grey">{t("cases.saved_on", { date: savedOn })}</p>
       <p className="text-lg font-bold">{t(`status.${saved.status}`)}</p>
       <p className="text-lg break-words">{name}</p>
+      {saved.report_ref ? (
+        <p className="text-lg font-semibold" data-testid="case-ref">
+          {t("cases.ref", { ref: saved.report_ref })}
+        </p>
+      ) : null}
       <label className="flex flex-col gap-1 text-base font-semibold">
         {t("cases.follow_up")}
         <input

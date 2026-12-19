@@ -55,16 +55,14 @@ export function HomeContent() {
         <div className="mx-auto max-w-xl px-4 pb-16 pt-6 sm:pb-20 sm:pt-10">
           <div className="flex items-start justify-between gap-3">
             <h1>
-              <span className="block text-base font-semibold uppercase tracking-wider text-white/80">
-                {t("app.name")}
-              </span>
+              <span className="sr-only">{t("app.name")} </span>
               <span className="mt-1 block text-3xl font-extrabold leading-tight text-balance min-[360px]:text-4xl sm:text-5xl">
                 {t("app.tagline")}
               </span>
             </h1>
             <ReceiptArt className="mt-1 w-20 shrink-0 min-[360px]:w-24 sm:w-32" />
           </div>
-          <p className="mt-4 text-lg leading-relaxed text-white/90">{t("home.intro")}</p>
+          <p className="mt-4 text-lg leading-relaxed text-pretty text-white/90">{t("home.intro")}</p>
         </div>
       </section>
 
@@ -91,8 +89,8 @@ export function HomeContent() {
               <CameraIcon className="h-7 w-7" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-xl font-bold leading-tight">{t("home.scan")}</span>
-              <span className="text-base text-grey">{t("home.scan_hint")}</span>
+              <span className="text-lg font-bold leading-tight sm:text-xl">{t("home.scan")}</span>
+              <span className="hidden text-base text-grey sm:block">{t("home.scan_hint")}</span>
             </span>
             <ChevronIcon className="hidden h-6 w-6 shrink-0 min-[360px]:block" />
           </Link>
@@ -112,6 +110,8 @@ export function HomeContent() {
       </div>
 
       <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 pb-4 pt-8">
+        {/* Kept near the top so nobody misses that the amounts are samples. */}
+        <SampleBanner />
         <section aria-labelledby="how-title">
           <h2 id="how-title" className="text-2xl font-bold">
             {t("home.how_title")}
@@ -128,7 +128,7 @@ export function HomeContent() {
                     {i + 1}
                   </span>
                 </span>
-                <p className="text-lg leading-snug">{t(key)}</p>
+                <p className="text-lg leading-snug text-pretty">{t(key)}</p>
               </li>
             ))}
           </ol>
@@ -138,14 +138,11 @@ export function HomeContent() {
           <h2 id="trust-title" className="text-2xl font-bold">
             {t("home.trust_title")}
           </h2>
-          <ul className="mt-4 grid grid-cols-2 gap-3">
+          <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 rounded-2xl border border-line bg-white p-4">
             {TRUST.map(({ key, Icon }) => (
-              <li
-                key={key}
-                className="flex flex-col gap-2 rounded-2xl border border-line bg-white p-4"
-              >
-                <Icon className="h-7 w-7 text-teal" />
-                <span className="text-base font-semibold leading-snug">{t(key)}</span>
+              <li key={key} className="flex items-start gap-2">
+                <Icon className="h-7 w-7 shrink-0 text-teal" />
+                <span className="text-base font-semibold leading-snug text-pretty">{t(key)}</span>
               </li>
             ))}
           </ul>
@@ -153,8 +150,9 @@ export function HomeContent() {
 
         <section
           aria-labelledby="safety-title"
-          className="flex gap-3 rounded-2xl border border-l-4 border-line border-l-amber bg-white p-4"
+          className="relative flex gap-3 overflow-hidden rounded-2xl border border-line bg-white p-4 pl-5"
         >
+          <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-amber" />
           <ShieldIcon className="h-7 w-7 shrink-0 text-amber" />
           <div>
             <h2 id="safety-title" className="text-lg font-bold">
@@ -164,7 +162,6 @@ export function HomeContent() {
           </div>
         </section>
 
-        <SampleBanner />
       </div>
     </main>
   );

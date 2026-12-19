@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { getAiStatus } from "@/lib/ai-status";
-import { caseFieldsFromVerdict, saveCase, updateCase, type DraftText } from "@/lib/cases";
+import { caseFieldsFromVerdict, listCases, saveCase, updateCase, type DraftText } from "@/lib/cases";
 import { getBrowserSessionStore, type CheckSession } from "@/lib/check-session";
 import { buildComplaint } from "@/lib/complaint";
 import { evaluate, type AuthorityId, type Route, type Verdict } from "@/lib/engine";
@@ -90,7 +90,9 @@ export function ReportView() {
     );
   }
 
-  return <Report session={session} verdict={verdict} />;
+  // Keyed by the check: a new check gets a fresh screen, so a case saved for
+  // an earlier check is never reused (Next keeps hidden pages alive).
+  return <Report key={session.created_at} session={session} verdict={verdict} />;
 }
 
 function Report({ session, verdict }: { session: CheckSession; verdict: Verdict }) {
@@ -301,8 +303,18 @@ function SendReport({
     const sent = { report_ref: outcome.ref, sent_at: sentAt.toISOString() };
     // Saved with Save already: add the reference number to that case.
     // Otherwise save it now, with the same fields as the Save button.
+    // Only a case that matches this answer is updated, never another check's.
     const earlier = savedCaseId();
-    let caseId = earlier === null ? null : (updateCase(earlier, sent)?.id ?? null);
+    const matches =
+      earlier !== null &&
+      listCases().some(
+        (c) =>
+          c.id === earlier &&
+          c.status === verdict.status &&
+          c.rule_id === (verdict.rule?.id ?? null) &&
+          c.amount_ngn === session.demand.amount_ngn,
+      );
+    let caseId = matches && earlier !== null ? (updateCase(earlier, sent)?.id ?? null) : null;
     if (caseId === null) {
       const sentOffice = getAuthority(sentId);
       const template = (l: Language) =>
