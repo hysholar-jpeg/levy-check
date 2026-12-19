@@ -4,10 +4,34 @@ Every user-facing string in the app, English beside the Yoruba draft. The Yoruba
 
 How to review: read each Yoruba line. If it is wrong or unnatural, write the better version in the last column. Send the file back and the agent will copy your fixes into `lib/i18n/yo.json`. Words in `{curly brackets}` are filled in by the app: keep them exactly as they are. Names of offices, rules and sources may stay in English.
 
-287 strings. Start with the result screen (keys starting `headline.`, `status.`, `result.`, `flag.`, `note.`) and the complaint message (`complaint.`), because users act on those.
+293 strings. Start with the ones marked **NEW** (the two-question check and Send report, added on 19 Dec), then the result screen (keys starting `headline.`, `status.`, `result.`, `flag.`, `note.`) and the complaint message (`complaint.`), because users act on those.
 
 | Key | English | Yoruba draft | Your fix |
 |---|---|---|---|
+| `about.data_server` **NEW** | If you tap Send report, the report is emailed to the Levy Check reports desk without your name or phone number. Nothing is kept on our server. There are no accounts. | Tí o bá tẹ “Fi ẹ̀sùn ránṣẹ́”, a ó fi ẹ̀sùn náà ránṣẹ́ sí àwọn òṣìṣẹ́ ẹ̀sùn Levy Check ní ímeèlì, láìsí orúkọ rẹ tàbí nọ́ńbà fóònù rẹ. A kò tọ́jú nǹkankan sórí sáfà wa. Kò sí àkáǹtì. | |
+| `cases.local` **NEW** | Your cases are stored only on this phone. If you tap Send report, the report is emailed to the Levy Check reports desk without your name or phone number. Nothing is kept on our server. There are no accounts. | Orí fóònù yìí nìkan ni a tọ́jú àwọn ẹ̀sùn rẹ sí. Tí o bá tẹ “Fi ẹ̀sùn ránṣẹ́”, a ó fi ẹ̀sùn náà ránṣẹ́ sí àwọn òṣìṣẹ́ ẹ̀sùn Levy Check ní ímeèlì, láìsí orúkọ rẹ tàbí nọ́ńbà fóònù rẹ. A kò tọ́jú nǹkankan sórí sáfà wa. Kò sí àkáǹtì. | |
+| `complaint.anonymous` **NEW** | Sent anonymously through Levy Check. Levy Check does not collect the sender's name or phone number. | A fi ránṣẹ́ láìdárúkọ nípasẹ̀ Levy Check. Levy Check kò gba orúkọ tàbí nọ́ńbà fóònù ẹni tó fi ránṣẹ́. | |
+| `pick.for_kind` **NEW** | For: {kind} | Fún: {kind} | |
+| `pick.list_frequency` **NEW** | Our list says this is paid {frequency}. | Àkọsílẹ̀ wa sọ pé à ń san owó yìí {frequency}. | |
+| `pick.q_amount` **NEW** | How much did they ask for? | Èló ni wọ́n ní kí o san? | |
+| `pick.unknown_amount` **NEW** | I don't know the amount | N kò mọ iye owó náà | |
+| `report.check_another` **NEW** | Check another demand | Ṣe àyẹ̀wò ìbéèrè owó mìíràn | |
+| `report.loading` **NEW** | Loading… | Jọ̀wọ́ dúró díẹ̀… | |
+| `report.other_ways` **NEW** | Other ways to report | Àwọn ọ̀nà mìíràn láti fi ẹ̀sùn sílẹ̀ | |
+| `report.preview_title` **NEW** | This is the message we will send | Ọ̀rọ̀ tí a ó fi ránṣẹ́ nìyí | |
+| `report.preview_yo_title` **NEW** | What this message says, in Yoruba | Ohun tí ọ̀rọ̀ yìí sọ, ní èdè Yorùbá | |
+| `report.send` **NEW** | Send report | Fi ẹ̀sùn ránṣẹ́ | |
+| `report.send_busy` **NEW** | Too many reports from this phone. Please wait a few minutes and try again. | Ẹ̀sùn ti pọ̀ jù láti orí fóònù yìí. Jọ̀wọ́ dúró ìṣẹ́jú díẹ̀ kí o tún gbìyànjú. | |
+| `report.send_busy_all` **NEW** | Many reports are being sent right now. Please try again later. | Ẹ̀sùn púpọ̀ ni à ń fi ránṣẹ́ báyìí. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i ní àsìkò míì. | |
+| `report.send_failed` **NEW** | We could not send your report. Please try again. | A kò lè fi ẹ̀sùn rẹ ránṣẹ́. Jọ̀wọ́ tún gbìyànjú. | |
+| `report.send_intro` **NEW** | We will send this report for you. Your name and phone number are not included. | A ó fi ẹ̀sùn yìí ránṣẹ́ fún ọ. A kò ní fi orúkọ rẹ tàbí nọ́ńbà fóònù rẹ sí i. | |
+| `report.send_offline` **NEW** | Sending needs internet. | O nílò íntánẹ́ẹ̀tì láti fi ránṣẹ́. | |
+| `report.sending` **NEW** | Sending… | A ń fi ránṣẹ́… | |
+| `report.sent_inbox` **NEW** | It went to the Levy Check reports desk. They will pass it to {office}. | Ó ti dé ọ̀dọ̀ àwọn òṣìṣẹ́ ẹ̀sùn Levy Check. Wọn yóò fi í ránṣẹ́ sí {office}. | |
+| `report.sent_office` **NEW** | It went to {office}. | Ó ti dé ọ̀dọ̀ {office}. | |
+| `report.sent_saved` **NEW** | Saved in My Cases on this phone. | A ti fi pamọ́ sí Àwọn Ẹ̀sùn Mi lórí fóònù yìí. | |
+| `report.sent_title` **NEW** | Your report has been sent. | A ti fi ẹ̀sùn rẹ ránṣẹ́. | |
+| `report.yo_only_help` **NEW** | This Yoruba text is only to help you read the message. Only the English message is sent. | Ọ̀rọ̀ Yorùbá yìí wà láti ràn ọ́ lọ́wọ́ láti ka ìfiránṣẹ́ náà nìkan. Ọ̀rọ̀ Gẹ̀ẹ́sì nìkan ni a ó fi ránṣẹ́. | |
 | `flag.collector_not_authorised` | This collector type is not listed for this levy. | Irú agbowó yìí kò sí lára àwọn tí a kọ sílẹ̀ fún owó yìí. | |
 | `flag.collector_unclear` | Ask for the written demand notice. It should say who issued it. | Béèrè ìwé ìbéèrè owó. Ó yẹ kí ó sọ ẹni tí ó fi ránṣẹ́. | |
 | `flag.no_receipt` | Ask for an official receipt. | Béèrè rìsíìtì ti ìjọba. | |
@@ -111,7 +135,6 @@ How to review: read each Yoruba line. If it is wrong or unnatural, write the bet
 | `complaint.trade.shop_owner` | shop owner | ẹni tó ní ṣọ́ọ̀bù | |
 | `about.data_cases` | My Cases stays only on your phone. | Àwọn Ẹjọ́ Mi wà lórí fóònù rẹ nìkan. | |
 | `about.data_photo` | Photos are made smaller on your phone, sent only to be read, and never stored. | A máa ń sọ fọ́tò di kékeré lórí fóònù rẹ, a fi ránṣẹ́ kí a lè kà á nìkan, a kò sì ní tọ́jú rẹ̀. | |
-| `about.data_server` | Nothing is kept on our server. There are no accounts. | A kò tọ́jú nǹkankan sórí sáfà wa. Kò sí àkáǹtì. | |
 | `about.data_title` | What data we keep | Ìwífún tí a ń tọ́jú | |
 | `about.email_soon` | Email address coming soon. | Àdírẹ́sì ímeèlì ń bọ̀ láìpẹ́. | |
 | `about.error_email` | Email us | Fi ímeèlì ránṣẹ́ sí wa | |
@@ -145,7 +168,6 @@ How to review: read each Yoruba line. If it is wrong or unnatural, write the bet
 | `cases.escalation_title` | Message to the Office of the Tax Ombud | Ọ̀rọ̀ sí Ọ́fíìsì Tax Ombud | |
 | `cases.follow_up` | Follow up on | Ọjọ́ láti tẹ̀lé e | |
 | `cases.hide` | Hide messages | Fi àwọn ọ̀rọ̀ pamọ́ | |
-| `cases.local` | Your cases are stored only on this phone. Nothing is sent to us. | Orí fóònù yìí nìkan ni a tọ́jú àwọn ẹ̀sùn rẹ sí. A kò fi nǹkan kan ránṣẹ́ sí wa. | |
 | `cases.saved_on` | Saved on {date} | A fi pamọ́ ní {date} | |
 | `cases.start` | Check a demand | Ṣe àyẹ̀wò ìbéèrè owó | |
 | `cases.title` | My Cases | Àwọn Ẹ̀sùn Mi | |
@@ -187,21 +209,12 @@ How to review: read each Yoruba line. If it is wrong or unnatural, write the bet
 | `lang.yo` | Yorùbá | Yorùbá | |
 | `nav.home` | Levy Check home page | Ojú-ìwé àkọ́kọ́ Levy Check | |
 | `pick.amount_hint` | Numbers only, for example 500. | Nọ́ńbà nìkan, fún àpẹẹrẹ 500. | |
-| `pick.amount_label` | Amount in naira (optional) | Iye owó ní náírà (kò pọn dandan) | |
 | `pick.back` | Back | Padà | |
-| `pick.freq_label` | How often? | Ìgbà mélòó? | |
-| `pick.lga_label` | Local Government Area (optional) | Ìjọba Ìbílẹ̀ (kò pọn dandan) | |
-| `pick.lga_none` | Not chosen | Kò sí èyí tí a yàn | |
 | `pick.next` | Next | Tẹ̀síwájú | |
 | `pick.other_name_hint` | For example: security levy. Do not write anyone's name. | Fún àpẹẹrẹ: owó ààbò. Má ṣe kọ orúkọ ẹnikẹ́ni. | |
 | `pick.other_name_label` | What was it called? (optional) | Kí ni orúkọ rẹ̀? (kò pọn dandan) | |
-| `pick.place_label` | Where were you asked? (optional) | Níbo ni wọ́n ti béèrè? (kò pọn dandan) | |
 | `pick.progress` | Step {step} of {total} | Ìgbésẹ̀ {step} nínú {total} | |
-| `pick.q_collector` | Who asked? | Ta ni ó béèrè owó náà? | |
-| `pick.q_details` | How much, how often, and did you get a receipt? | Èló ni, ìgbà mélòó, ṣé wọ́n sì fún ọ ní rìsíìtì? | |
 | `pick.q_kind` | What were you asked to pay for? | Kí ni wọ́n ní kí o sanwó fún? | |
-| `pick.q_trade` | What do you do? | Iṣẹ́ wo ni o ń ṣe? | |
-| `pick.receipt_label` | Did you get a receipt? | Ṣé wọ́n fún ọ ní rìsíìtì? | |
 | `pick.submit` | See the answer | Wo ìdáhùn | |
 | `place.checkpoint` | Checkpoint or roadblock | Ibùdó àyẹ̀wò tàbí ìdènà ọ̀nà | |
 | `place.home` | Home | Ilé | |
@@ -288,10 +301,3 @@ How to review: read each Yoruba line. If it is wrong or unnatural, write the bet
 | `step.ask_receipt` | Ask for an official receipt or ticket. Keep it, or take a photo of the ticket only (not people's faces). | Béèrè rìsíìtì tàbí tíkẹ́ẹ̀tì ti ìjọba. Tọ́jú rẹ̀, tàbí ya fọ́tò tíkẹ́ẹ̀tì nìkan (kì í ṣe ojú àwọn ènìyàn). | |
 | `step.report_after` | Report it afterwards through the offices we show you. | Lẹ́yìn náà, fi ọ̀rọ̀ náà tó àwọn ọ́fíìsì tí a fi hàn ọ́ létí. | |
 | `step.stay_calm` | You do not need to argue with anyone. Stay calm and safe. | O kò nílò láti bá ẹnikẹ́ni jiyàn. Fara balẹ̀, kí o sì wà láìléwu. | |
-| `trade.bus_taxi` | Bus or taxi driver | Awakọ̀ bọ́ọ̀sì tàbí tasí | |
-| `trade.butcher` | Butcher or slab user | Alápatà tàbí ẹni tó ń lo ibi pípa ẹran | |
-| `trade.landlord` | Landlord or home owner | Onílé | |
-| `trade.market_trader` | Market trader | Oníṣòwò ọjà | |
-| `trade.other` | Other | Òmíràn | |
-| `trade.rider` | Keke or okada rider | Awakọ̀ kẹ̀kẹ́ tàbí ọ̀kadà | |
-| `trade.shop_owner` | Shop owner | Oní ṣọ́ọ̀bù | |

@@ -11,14 +11,14 @@ Levy Check: is this levy approved, and where do you report it if not?
 ## Description (limit 600 characters)
 
 ```text
-Traders, shop owners and keke riders in Kwara can face several levies and often can't tell which are approved, how to pay, or where to complain. Levy Check is a mobile web guide: pick your trade or photograph a ticket, and it compares the demand with a register of approved levies and banned collections (sample data in this prototype), explains the rule behind its answer, says when it is unsure, then shows how to pay officially or drafts a complaint for the right office, in English and Yoruba. Tested on 16 sample cases. I directed an AI agent task by task and logged what I fixed.
+Traders, shop owners and keke riders in Kwara face many levies and often can't tell which are approved, how to pay, or where to complain. Levy Check is a mobile web guide in English and Yoruba: tap what you were asked to pay for and how much, and it checks the demand against a register of approved levies and banned collections (sample data here), explains the rule behind its answer and says when it is unsure. Then it shows how to pay officially, or sends an anonymous drafted report in one tap. Tested on 16 sample cases, 11 end to end. I directed an AI agent step by step and logged my fixes.
 ```
 
-Before submitting, make sure every claim in it is true on the live link. If photo reading is off (no AI key), change "pick your trade or photograph a ticket" to "pick your trade or type what happened, with photo reading when an AI key is set", and recount. "Tested on 16 sample cases" is true only once you have also run T09 to T13 with an AI key on the live link: today 11 cases pass in the browser and T09 to T13 are tested only in their rule and route parts (see the README table). Until then, write "Tested on 16 sample cases, 11 end to end" or run them first.
+Before submitting, make sure every claim in it is true on the live link (597 characters now, limit 600). "Sends an anonymous drafted report in one tap" is true only once the Brevo settings are in Vercel and one test report has arrived; until then, change it to "or drafts a report for the right office" and recount. "Tested on 16 sample cases, 11 end to end" matches the README table: T09 to T13 need an AI key and are tested only in their rule and route parts. Photo reading needs an AI key; the description does not promise it.
 
 ## Links
 
-- Prototype: [your Vercel URL]
+- Prototype: https://levy-check.vercel.app
 - Repo: https://github.com/hysholar-jpeg/levy-check
 
 ## Tools used (the rules require naming them)
@@ -30,7 +30,7 @@ Before submitting, make sure every claim in it is true on the live link. If phot
 ## Five slides (PDF)
 
 1. **The problem.** Who is asked to pay, how often, and why it is confusing. Use only facts you have checked (BRIEF section 16). One image: a sample ticket.
-2. **The answer.** Pick or photograph, check, cited verdict, pay or report. One phone screenshot of a result.
+2. **The answer.** Two taps (what for, how much), cited verdict, then pay, or send a report in one tap. One phone screenshot of a result.
 3. **How AI is used, and how I directed it.** AI reads tickets and drafts letters; rules decide; tests prove it. The 16-case test table and two fix stories from `docs/LOG.md`.
 4. **Impact and fit for Kwara.** Works offline and on cheap phones; English and Yoruba; neutral toward KW-IRS and routes disputes to it first.
 5. **What is next.** Load the official schedule; pilot with a market or park association; add Local Government offices; Hausa.
@@ -47,9 +47,9 @@ Before submitting, make sure every claim in it is true on the live link. If phot
 | Time | Show | Say |
 |---|---|---|
 | 0:00 to 0:10 | A hand holding a sample ticket | "A trader in Ilorin is asked for money. Is it approved? How much? Where do they complain?" |
-| 0:10 to 0:35 | Pick flow, T01 then T02 | "Levy Check answers in under a minute. Here the ticket is approved. Here the amount is different, and it shows the rule and where it comes from." |
+| 0:10 to 0:35 | Two taps: Daily market ticket, N200 (T01), then N1,000 (T02) | "Two taps and Levy Check answers. Here the ticket is approved. Here the amount is different, and it shows the rule and where it comes from." |
 | 0:35 to 1:05 | Photo or typed message for a road sticker (T04), result (needs the AI key; without it, use the Pick path) | "The AI only reads the ticket. The rules decide. A road sticker is banned, and it says so with its source." |
-| 1:05 to 1:25 | Report screen, English and Yoruba drafts, WhatsApp | "It shows who to tell, and writes the message in English and Yoruba." |
+| 1:05 to 1:25 | Report screen: tap Send report, "Your report has been sent." | "One tap sends a drafted report, without your name or phone number. The trader only needs to know it was sent." |
 | 1:25 to 1:40 | UNSURE result; airplane mode run | "When it is not sure, it asks. It works offline, and keeps no photos." |
 | 1:40 to 1:55 | Test table and log | "I directed an AI agent step by step. Sixteen tests, and here is what I had to fix." |
 | 1:55 to 2:00 | Logo and link | "Levy Check: know before you pay." |
