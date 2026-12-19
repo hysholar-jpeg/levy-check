@@ -124,6 +124,7 @@ Commits: ee1e7b9 and the README and log commit after it.
 - The browser asks `/api/ai-status` before any AI call. It answers only true or false, never the provider, model or key.
 - In complaint messages, if a draft is too long, extras are dropped in this order: place and date in the subject, the greeting, then the source title. The rule id always stays.
 - The app has no sign-in. A login page on the deployed link comes from Vercel's Deployment Protection, which the human turns off in Vercel settings.
+- Voice input on `/scan` (added at the human's request, outside the BRIEF): an English-only microphone button under the text box, using the browser's own speech recognition (`SpeechRecognition` / `webkitSpeechRecognition`, language `en-NG`, one retry with `en-US`). There is no server route, key or cost, and the app never records, keeps or sends the sound. In Chrome the browser itself sends the sound to Google, so `scan.voice_privacy` says so. The words go into the same text box and can be edited; nothing changes after that (A1, "We read this", Confirm, engine). The box is read-only and Read my message is off while the microphone is open. The button is hidden in browsers without speech recognition (for example Firefox). It does not understand Yoruba or Pidgin: English-Yoruba mixed speech is not reliable with any speech-to-text tried, so the demo must not depend on it. Code: `lib/speech.ts` (tested in `tests/speech.test.ts`) and `components/VoiceInput.tsx`.
 
 ## Yoruba strings to review
 | Key | English | Yoruba draft | Question for the reviewer |
@@ -133,3 +134,11 @@ Commits: ee1e7b9 and the README and log commit after it.
 | lang.label | Language | Èdè | |
 | banner.sample_label | Sample data | Àpẹẹrẹ ìsọfúnni | Would "Ìsọfúnni àpẹẹrẹ" read more naturally? |
 | banner.sample_text | Amounts are placeholders until the official list is loaded. | Àwọn iye owó tí a fi hàn jẹ́ àpẹẹrẹ lásán títí a ó fi gbé àkọsílẹ̀ ìjọba sí i. | Is "àkọsílẹ̀ ìjọba" clear for "the official list"? |
+| scan.voice_denied | The microphone is blocked. Allow the microphone for this site in your browser, or type instead. | A ti dí gbohùngbohùn. Gba gbohùngbohùn láàyè fún ojú-òpó yìí nínú aṣàwákiri rẹ, tàbí kọ ọ́ dípò. | Is "gbohùngbohùn" the word people use for the microphone? Is "ojú-òpó" right for "site" (elsewhere we use "ojú-ìwé" for "page")? |
+| scan.voice_failed | Voice did not work. Please type instead. | Ohùn kò ṣiṣẹ́. Jọ̀wọ́ kọ ọ́ dípò. | Is "Ohùn kò ṣiṣẹ́" clear for "Voice did not work"? |
+| scan.voice_hint | Speak in English. Check the words in the box before you tap Read my message. | Sọ̀rọ̀ ní èdè Gẹ̀ẹ́sì. Ṣàyẹ̀wò àwọn ọ̀rọ̀ inú àpótí náà kí o tó tẹ Ka ọ̀rọ̀ mi. | Is "àpótí náà" clear for "the box"? |
+| scan.voice_listening | Listening. Speak in English. | À ń gbọ́. Sọ̀rọ̀ ní èdè Gẹ̀ẹ́sì. | Is "À ń gbọ́" clear for "Listening"? |
+| scan.voice_no_speech | We did not hear anything. Tap the microphone button and try again. | A kò gbọ́ nǹkankan. Tẹ bọ́tìnì gbohùngbohùn kí o tún gbìyànjú. | Is "bọ́tìnì gbohùngbohùn" (microphone button) understood? |
+| scan.voice_privacy | Your phone's browser turns your voice into words and may send the sound to its maker (Chrome sends it to Google). We never receive or keep the sound. | Ẹ̀rọ aṣàwákiri fóònù rẹ ló ń sọ ohùn rẹ di ọ̀rọ̀, ó sì lè fi ohùn náà ránṣẹ́ sí olùṣe é (Chrome máa ń fi ránṣẹ́ sí Google). A kò ní gba ohùn náà, a kò sì ní tọ́jú rẹ̀. | Are "ẹ̀rọ aṣàwákiri" (browser) and "olùṣe é" (its maker) natural? |
+| scan.voice_start | Speak instead of typing | Sọ̀rọ̀ dípò kíkọ | Is "Sọ̀rọ̀ dípò kíkọ" natural for "Speak instead of typing"? |
+| scan.voice_stop | Stop | Dáwọ́ dúró | Is "Dáwọ́ dúró" the right "Stop" for a button? |
