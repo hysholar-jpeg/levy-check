@@ -20,6 +20,7 @@ import {
   type ScanFields,
 } from "@/lib/scan";
 import { ChoiceButton } from "./ChoiceButton";
+import { VoiceInput } from "./VoiceInput";
 
 /** Longer than the server's 20 second timeout plus one retry. */
 const REQUEST_TIMEOUT_MS = 45_000;
@@ -68,6 +69,8 @@ export function ScanFlow() {
   const online = useSyncExternalStore(subscribeOnline, readOnline, readOnlineOnServer);
   const [phase, setPhase] = useState<Phase>({ name: "input", error: null });
   const [text, setText] = useState("");
+  // True while the microphone is open. The box is read-only then, so typing and speech cannot clash.
+  const [listening, setListening] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   // If AI is switched off on the server, say so straight away and point to Pick.
@@ -293,14 +296,21 @@ export function ScanFlow() {
           maxLength={MAX_TEXT_CHARS}
           rows={5}
           autoComplete="off"
+          readOnly={listening}
           aria-describedby="scan-text-hint"
           onChange={(e) => setText(e.target.value)}
           className="rounded-lg border-2 border-line px-3 py-2 text-lg"
         />
+        <VoiceInput
+          value={text}
+          onChange={setText}
+          maxChars={MAX_TEXT_CHARS}
+          onListeningChange={setListening}
+        />
         <button
           type="button"
           onClick={onText}
-          disabled={text.trim() === ""}
+          disabled={text.trim() === "" || listening}
           className="min-h-14 w-full rounded-lg border-2 border-teal bg-white px-4 py-3 text-lg font-bold text-teal disabled:opacity-50"
         >
           {t("scan.text_submit")}
