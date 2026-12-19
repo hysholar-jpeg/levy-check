@@ -126,6 +126,12 @@ What the agent did: the server now looks up the office's email itself, from `dat
 How it was tested: tests written first and seen to fail (12), then 327 unit tests, typecheck and lint pass. Browser on a production build with a faked send: checkpoint money, road sticker and a different-amount market ticket previews say "To: Office of the Tax Ombud (federal)", the market ticket preview shows the sample note, the confirmation page names the office, no console errors.
 Not tested: a real email to an office (it would reach a real government inbox, so the agent sent none).
 
+## Phase 9c (human request): no automatic sending; Email opens the email app
+Prompt (the human's words): "i need you not to send the emalil straight away, if someone clicks "Email" it should take someones to the email app homepage and not send the e,ail straight", then "give me the prompt for it".
+What happened: no code was needed to stop automatic sending. The Claude extension in the human's Chrome changed `REPORT_EMAIL_PROVIDER` from `brevo` to `off` in Vercel and redeployed (the Brevo key stays saved). `/api/report` now says `{"available":false}`, so the Report screen shows the offices and the ready-made messages with Copy, WhatsApp and Email, and no Send report button. The extension checked the Email link: `mailto:contactus@taxombud.gov.ng` with the subject and message. It could not see an email app open in its browser, because a laptop with no email app does nothing on a mailto link. So the agent added an **Open in Gmail** button under Email: Gmail's compose page in the browser (`mail.google.com/mail/?view=cm`), with the same office email, subject and message; nothing is sent until the person presses Send.
+How it was tested: Gmail link tests written first and seen to fail (2), then 329 unit tests, typecheck and lint pass; browser check on a production build below.
+Before this, one real report was sent through the live site on 19 Dec as a test (reference LC-261219-8EDX, a Local Government case, so it could only go to the Levy Check inbox): Brevo accepted it. Whether it arrived in the inbox is for the human to confirm.
+
 ## Decisions
 - The Build Pack (`docs/BRIEF.md`) is the source of truth, chosen by the human over the earlier starter brief.
 - The human asked for all phases in one go with a 1-hour deadline, so phases are built back to back, with parallel agents where the work does not overlap.

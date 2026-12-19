@@ -34,6 +34,17 @@ export function mailtoLink(draft: DraftText, email: string | null): string {
   return `mailto:${to}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`;
 }
 
+/**
+ * Gmail's compose page in the browser, with the office email, subject and
+ * body filled in. For laptops with no email app, where mailto: does nothing.
+ * Nothing is sent until the person presses Send in Gmail.
+ */
+export function gmailLink(draft: DraftText, email: string | null): string {
+  const to = email !== null && SIMPLE_EMAIL.test(email) ? email : "";
+  const params = new URLSearchParams({ view: "cm", fs: "1", to, su: draft.subject, body: draft.body });
+  return `https://mail.google.com/mail/?${params.toString()}`;
+}
+
 /** The office the draft is addressed to: the chosen one if it is routed, else the first. */
 export function chooseDraftOffice(routes: Route[], chosen: AuthorityId | null): AuthorityId | null {
   if (chosen !== null && routes.some((r) => r.id === chosen)) return chosen;

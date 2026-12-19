@@ -12,6 +12,7 @@ import {
   draftText,
   escalationForCase,
   firstComplaintDate,
+  gmailLink,
   mailtoLink,
   officeEmail,
   parseDraft,
@@ -60,6 +61,27 @@ describe("share links", () => {
 
   it("mailto drops a recipient that is not a plain address", () => {
     expect(mailtoLink(draft, "x@y.com?cc=z@w.com").startsWith("mailto:?subject=")).toBe(true);
+  });
+
+  it("Gmail link opens Gmail's compose page with the office email, subject and body", () => {
+    const email = officeEmail(getAuthority("A-OMBUD"));
+    const url = new URL(gmailLink(draft, email));
+    expect(`${url.origin}${url.pathname}`).toBe("https://mail.google.com/mail/");
+    expect(url.searchParams.get("view")).toBe("cm");
+    expect(url.searchParams.get("fs")).toBe("1");
+    expect(url.searchParams.get("to")).toBe("contactus@taxombud.gov.ng");
+    expect(url.searchParams.get("su")).toBe(draft.subject);
+    expect(url.searchParams.get("body")).toBe(draft.body);
+    expect([...url.searchParams.keys()]).toEqual(["view", "fs", "to", "su", "body"]);
+  });
+
+  it("Gmail link has an empty recipient when the data has none or it is not a plain address", () => {
+    for (const email of [officeEmail(getAuthority("A-LG")), "x@y.com&cc=z@w.com", "x@y.com?bcc=z@w.com"]) {
+      const url = new URL(gmailLink(draft, email));
+      expect(url.searchParams.get("to"), String(email)).toBe("");
+      expect(url.searchParams.getAll("cc")).toEqual([]);
+      expect(url.searchParams.getAll("bcc")).toEqual([]);
+    }
   });
 
   it("link text never contains anything that is not in the draft", () => {

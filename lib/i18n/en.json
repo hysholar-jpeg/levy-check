@@ -280,6 +280,7 @@
   "report.copy_failed": "Could not copy. Select the text and copy it.",
   "report.whatsapp": "WhatsApp",
   "report.email": "Email",
+  "report.gmail": "Open in Gmail",
   "report.save": "Save to My Cases",
   "report.saved": "Saved to My Cases on this phone.",
   "report.save_failed": "Could not save on this phone.",

@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { DraftText } from "@/lib/cases";
 import { copyText } from "@/lib/clipboard";
 import { useI18n } from "@/lib/i18n/provider";
-import { draftText, mailtoLink, whatsappLink } from "@/lib/report";
+import { draftText, gmailLink, mailtoLink, whatsappLink } from "@/lib/report";
 
 type CopyState = "idle" | "copied" | "failed";
 
@@ -73,6 +73,16 @@ export function DraftBox({
             className="flex min-h-12 w-full items-center justify-center rounded-lg border-2 border-teal bg-white px-4 text-lg font-bold text-teal"
           >
             {t("report.email")}
+          </a>
+        )}
+        {showEmail && (
+          <a
+            href={gmailLink(draft, email ?? null)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-12 w-full items-center justify-center rounded-lg border-2 border-teal bg-white px-4 text-lg font-bold text-teal"
+          >
+            {t("report.gmail")}
           </a>
         )}
       </div>

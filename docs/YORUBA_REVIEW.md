@@ -4,7 +4,7 @@ Every user-facing string in the app, English beside the Yoruba draft. The Yoruba
 
 How to review: read each Yoruba line. If it is wrong or unnatural, write the better version in the last column. Send the file back and the agent will copy your fixes into `lib/i18n/yo.json`. Words in `{curly brackets}` are filled in by the app: keep them exactly as they are. Names of offices, rules and sources may stay in English. Questions about specific words are in `docs/LOG.md`, "Yoruba strings to review".
 
-334 strings. Start with the ones marked **NEW** (the two-question check, Send report, voice input, the report confirmation page and the new home page, added on 18 and 19 Dec), then the result screen (keys starting `headline.`, `status.`, `result.`, `flag.`, `note.`) and the complaint message (`complaint.`), because users act on those.
+335 strings. Start with the ones marked **NEW** (the two-question check, Send report, voice input, the report confirmation page and the new home page, added on 18 and 19 Dec), then the result screen (keys starting `headline.`, `status.`, `result.`, `flag.`, `note.`) and the complaint message (`complaint.`), because users act on those.
 
 | Key | English | Yoruba draft | Your fix |
 |---|---|---|---|
@@ -35,6 +35,7 @@ How to review: read each Yoruba line. If it is wrong or unnatural, write the bet
 | `pick.q_amount` **NEW** | How much did they ask for? | Èló ni wọ́n ní kí o san? | |
 | `pick.unknown_amount` **NEW** | I don't know the amount | N kò mọ iye owó náà | |
 | `report.check_another` **NEW** | Check another demand | Ṣe àyẹ̀wò ìbéèrè owó mìíràn | |
+| `report.gmail` **NEW** | Open in Gmail | Ṣí i nínú Gmail | |
 | `report.loading` **NEW** | Loading… | Jọ̀wọ́ dúró díẹ̀… | |
 | `report.other_ways` **NEW** | Other ways to report | Àwọn ọ̀nà mìíràn láti fi ẹ̀sùn sílẹ̀ | |
 | `report.preview_ref` **NEW** | We add a reference number when you send it. | A ó fi nọ́ńbà ìtọ́kasí kún un nígbà tí o bá fi ránṣẹ́. | |
