@@ -13,6 +13,7 @@ import type { Authority, Register } from "../engine/schema";
 import { REGISTER, getAuthority } from "../engine/data";
 import { sendEmail, type SendEmailInput } from "../providers/brevo";
 import { buildReportEmail, chooseRecipient, isReportable, looksLikeEmail } from "../report-email";
+import { makeReportRef } from "../report-ref";
 import {
   clientKey,
   createRateLimiter,
@@ -111,6 +112,8 @@ export interface ReportDeps {
   dayLimiter?: RateLimiter;
   /** The register and offices. Tests only: the app always uses data/*.json. */
   data?: { register: Register; getAuthority: (id: AuthorityId) => Authority };
+  /** Makes the reference number from the send time. Tests only. */
+  makeRef?: (now: Date) => string;
 }
 
 const noStore = { "cache-control": "no-store" };
@@ -160,10 +163,14 @@ export async function handleReport(request: Request, deps: ReportDeps = {}) {
   }
   for (const [limiter, key] of limits) limiter.take(key, now);
 
+  // A reference number the person can quote when they follow up. It is in
+  // the subject, the last line of the body and the answer to the browser.
+  const ref = (deps.makeRef ?? makeReportRef)(new Date(now));
   const email = buildReportEmail({
     verdict,
     session: { demand, date_iso: parsed.data.date_iso },
     authority,
+    ref,
   });
 
   try {
@@ -182,7 +189,7 @@ export async function handleReport(request: Request, deps: ReportDeps = {}) {
   }
 
   return Response.json(
-    { sent: true, to: recipient.kind, authority_id: authorityId },
+    { sent: true, to: recipient.kind, authority_id: authorityId, ref },
     { headers: noStore },
   );
 }

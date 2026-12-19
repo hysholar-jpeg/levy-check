@@ -20,6 +20,7 @@ import { createRateLimiter } from "@/lib/server/rate-limit";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 
+const REF = /^LC-\d{6}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/;
 const KEY = "xkeysib-test-secret-key";
 const FROM = "sender@levycheck.example";
 const INBOX = "reports-inbox@example.org";
@@ -129,14 +130,24 @@ describe("POST /api/report", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     const json = await res.json();
-    expect(json).toEqual({ sent: true, to: "inbox", authority_id: "A-OMBUD" });
+    expect(json).toEqual({
+      sent: true,
+      to: "inbox",
+      authority_id: "A-OMBUD",
+      ref: expect.stringMatching(REF),
+    });
 
-    // The browser preview calls buildReportEmail with the same inputs.
-    const expected = buildReportEmail({
+    // The browser preview calls buildReportEmail with the same inputs, but
+    // without the reference number, which only the server makes.
+    const inputs = {
       verdict: evaluate(t04, REGISTER),
       session: { demand: t04, date_iso: "2026-12-18" },
       authority: getAuthority("A-OMBUD"),
-    });
+    };
+    const expected = buildReportEmail({ ...inputs, ref: json.ref });
+    const preview = buildReportEmail(inputs);
+    expect(expected.subject).toBe(`[${json.ref}] ${preview.subject}`);
+    expect(expected.text).toBe(`${preview.text}\n\nReference: ${json.ref}`);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toEqual({
       apiKey: KEY,
@@ -179,7 +190,14 @@ describe("POST /api/report", () => {
     });
     expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json).toEqual({ sent: true, to: "office", authority_id: "A-OMBUD" });
+    expect(json).toEqual({
+      sent: true,
+      to: "office",
+      authority_id: "A-OMBUD",
+      ref: expect.stringMatching(REF),
+    });
+    expect(sent[0].subject.startsWith(`[${json.ref}] `)).toBe(true);
+    expect(sent[0].text.endsWith(`\nReference: ${json.ref}`)).toBe(true);
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toBe("office@example.gov.ng");
     expect(sent[0].replyTo).toBe(INBOX);
@@ -195,6 +213,55 @@ describe("POST /api/report", () => {
     });
     expect(inbox[0].to).toBe(INBOX);
     expect(inbox[0]).not.toHaveProperty("replyTo");
+  });
+
+  it("gives every sent report a reference number with the UTC send date, in the subject and the body", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 23:30 UTC on 19 December is already 20 December in Lagos: the ref uses UTC.
+    vi.setSystemTime(new Date("2026-12-19T23:30:00Z"));
+    const sent: SendEmailInput[] = [];
+    const refs = new Set<string>();
+    for (let i = 0; i < 3; i++) {
+      const res = await handleReport(post(body(), { "x-forwarded-for": `203.0.113.${i + 1}` }), {
+        env,
+        sender: fakeSender(sent),
+      });
+      expect(res.status).toBe(200);
+      const { ref } = await res.json();
+      expect(ref).toMatch(REF);
+      expect(ref.slice(0, 10)).toBe("LC-261219-");
+      expect(sent[i].subject.startsWith(`[${ref}] `)).toBe(true);
+      expect(sent[i].text.split("\n").at(-1)).toBe(`Reference: ${ref}`);
+      // Once in the subject and once in the body.
+      expect(sent[i].subject.split(ref)).toHaveLength(2);
+      expect(sent[i].text.split(ref)).toHaveLength(2);
+      refs.add(ref);
+    }
+    expect(refs.size).toBe(3);
+  });
+
+  it("makes the reference with the send time, and no reference when nothing is sent", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-19T08:00:00Z"));
+    const makeRef = vi.fn(() => "LC-261219-4F7K");
+    const res = await handleReport(post(body()), { env, sender: fakeSender(), makeRef });
+    expect(await res.json()).toEqual({
+      sent: true,
+      to: "inbox",
+      authority_id: "A-OMBUD",
+      ref: "LC-261219-4F7K",
+    });
+    expect(makeRef).toHaveBeenCalledTimes(1);
+    expect(makeRef.mock.calls[0]).toEqual([new Date("2026-12-19T08:00:00Z")]);
+
+    const failing: Sender = async () => {
+      throw new SendError("provider_error");
+    };
+    const failed = await handleReport(post(body()), { env, sender: failing, makeRef });
+    expect(failed.status).toBe(502);
+    expect(JSON.stringify(await failed.json())).not.toContain("LC-");
+    const refused = await handleReport(post(body({ demand: approved })), { env, sender: fakeSender(), makeRef });
+    expect(JSON.stringify(await refused.json())).not.toContain("LC-");
   });
 
   it("addresses the chosen office when it is on the route, else the first office", async () => {
@@ -246,8 +313,15 @@ describe("POST /api/report", () => {
       "evil.com/pay",
       "\nInjected line",
     ];
+    // A fixed reference number, so the emails can be compared whole.
+    const makeRef = () => "LC-261218-AAAA";
     const plain: SendEmailInput[] = [];
-    await handleReport(post(body()), { env, sender: fakeSender(plain), limiter: createRateLimiter(99, 60_000) });
+    await handleReport(post(body()), {
+      env,
+      sender: fakeSender(plain),
+      limiter: createRateLimiter(99, 60_000),
+      makeRef,
+    });
 
     for (const demand_name of [...typed, typed.join(" "), 5, null, "a".repeat(500)]) {
       const sent: SendEmailInput[] = [];
@@ -255,6 +329,7 @@ describe("POST /api/report", () => {
         env,
         sender: fakeSender(sent),
         limiter: createRateLimiter(99, 60_000),
+        makeRef,
       });
       expect(res.status, String(demand_name)).toBe(200);
       expect(sent).toHaveLength(1);
