@@ -64,11 +64,15 @@ export const SEND_REQUEST_TIMEOUT_MS = 25_000;
 export type SendOutcome =
   | { kind: "sent"; to: "office" | "inbox"; authority_id: AuthorityId | null }
   | { kind: "busy" }
+  | { kind: "busy_all" }
   | { kind: "failed" };
 
 /** What the Report screen shows for an answer from POST /api/report. */
 export function parseSendResult(status: number, body: unknown): SendOutcome {
-  if (status === 429) return { kind: "busy" };
+  if (status === 429) {
+    const scope = typeof body === "object" && body !== null ? (body as { scope?: unknown }).scope : undefined;
+    return scope === "all" ? { kind: "busy_all" } : { kind: "busy" };
+  }
   if (status !== 200 || typeof body !== "object" || body === null) return { kind: "failed" };
   const { sent, to, authority_id } = body as Record<string, unknown>;
   if (sent !== true || (to !== "office" && to !== "inbox")) return { kind: "failed" };

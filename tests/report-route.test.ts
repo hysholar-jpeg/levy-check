@@ -351,7 +351,7 @@ describe("POST /api/report", () => {
     }
     const res = await handleReport(post(body(), ip), deps);
     expect(res.status).toBe(429);
-    expect(await res.json()).toEqual({ error: "busy" });
+    expect(await res.json()).toEqual({ error: "busy", scope: "phone" });
     const other = { "x-forwarded-for": "198.51.100.2" };
     expect((await handleReport(post(body(), other), deps)).status).toBe(200);
   });
@@ -378,7 +378,7 @@ describe("POST /api/report", () => {
     const fresh = { "x-forwarded-for": "198.51.100.77" };
     const res = await handleReport(post(body(), fresh), deps);
     expect(res.status).toBe(429);
-    expect(await res.json()).toEqual({ error: "busy" });
+    expect(await res.json()).toEqual({ error: "busy", scope: "all" });
     expect(sent).toHaveLength(20);
 
     // An hour later sending works again, and the refused phone still has its own 3 sends.
@@ -412,7 +412,7 @@ describe("POST /api/report", () => {
     vi.setSystemTime(start + 6 * hour);
     const res = await handleReport(post(body(), { "x-forwarded-for": "192.0.2.200" }), deps);
     expect(res.status).toBe(429);
-    expect(await res.json()).toEqual({ error: "busy" });
+    expect(await res.json()).toEqual({ error: "busy", scope: "all" });
     vi.setSystemTime(start + 23 * hour);
     expect((await handleReport(post(body(), { "x-forwarded-for": "192.0.2.201" }), deps)).status).toBe(429);
     expect(sent).toHaveLength(100);

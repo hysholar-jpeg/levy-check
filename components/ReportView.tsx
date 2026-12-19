@@ -218,7 +218,7 @@ function Report({ session, verdict }: { session: CheckSession; verdict: Verdict 
 }
 
 type SendState =
-  | { phase: "idle" | "sending" | "busy" | "failed" }
+  | { phase: "idle" | "sending" | "busy" | "busy_all" | "failed" }
   | { phase: "sent"; to: "office" | "inbox"; authorityId: AuthorityId; saved: boolean };
 
 /**
@@ -351,6 +351,10 @@ function SendReport({
           <p role="alert" className="text-lg font-semibold text-prohibited">
             {t("report.send_busy")}
           </p>
+        ) : state.phase === "busy_all" ? (
+          <p role="alert" className="text-lg font-semibold text-prohibited">
+            {t("report.send_busy_all")}
+          </p>
         ) : state.phase === "failed" ? (
           <p role="alert" className="text-lg font-semibold text-prohibited">
             {t("report.send_failed")}
@@ -384,7 +388,7 @@ function SendReport({
             <p className="text-base font-bold break-words">{preview.yo.subject}</p>
             <p className="text-base break-words whitespace-pre-wrap">{preview.yo.body}</p>
           </div>
-          <p className="text-base font-semibold text-amber">{t("report.yo_check")}</p>
+          <p className="text-base font-semibold text-amber">{t("report.yo_only_help")}</p>
         </section>
       )}
     </>

@@ -152,7 +152,12 @@ export async function handleReport(request: Request, deps: ReportDeps = {}) {
   // Every limit is checked before the provider is called. A refused request
   // counts against none of them.
   const now = Date.now();
-  if (!limits.every(([limiter, key]) => limiter.allows(key, now))) return jsonError(429, "busy");
+  const refused = limits.find(([limiter, key]) => !limiter.allows(key, now));
+  if (refused) {
+    // Say whether this phone or every phone together hit the limit, so the
+    // screen does not blame a phone that sent nothing.
+    return jsonError(429, "busy", { scope: refused[1] === ALL_CLIENTS ? "all" : "phone" });
+  }
   for (const [limiter, key] of limits) limiter.take(key, now);
 
   const email = buildReportEmail({

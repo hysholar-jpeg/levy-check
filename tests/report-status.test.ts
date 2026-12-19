@@ -125,7 +125,10 @@ describe("parseSendResult", () => {
   });
 
   it("is busy for 429 and failed for anything else", () => {
+    expect(parseSendResult(429, { error: "busy", scope: "phone" })).toEqual({ kind: "busy" });
     expect(parseSendResult(429, { error: "busy" })).toEqual({ kind: "busy" });
+    // Every phone together hit the limit: not this phone's fault.
+    expect(parseSendResult(429, { error: "busy", scope: "all" })).toEqual({ kind: "busy_all" });
     for (const [status, body] of [
       [500, { error: "x" }],
       [502, { error: "send_failed" }],

@@ -153,7 +153,7 @@ export function CheckFlow() {
 
       {step === 1 && (
         <div className="-mt-2 flex flex-col gap-1">
-          <p id="pick-for" className="text-lg font-semibold text-navy">
+          <p id="pick-for" className="text-lg font-semibold text-navy break-words">
             {t("pick.for_kind", { kind: chosenLabel })}
           </p>
           {listFrequency !== null && (
