@@ -1,7 +1,9 @@
 // The check session: the hand-off from any input path (Pick, photo, text) to
 // the result screen. Pure functions plus a small store with the storage passed
 // in, so it is unit-tested in Node. Kept in sessionStorage: it is gone when
-// the tab closes, and nothing is sent to a server.
+// the tab closes. The store itself sends nothing to a server; only if the user
+// taps Send report does the browser post the demand and date (never the typed
+// name or the trade) to /api/report, which emails it to the reports desk.
 import type { Demand, DemandField, DemandSource } from "./engine";
 import type { DemandKind, Frequency, Register } from "./engine/schema";
 // Plain arrays, not schema.ts: keeps Zod out of the browser bundle.

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildPickDemand } from "@/lib/check-session";
 import {
+  STATUS_TIMEOUT_MS,
   getReportStatus,
   parseReportStatus,
   parseSendResult,
@@ -10,7 +11,10 @@ import {
 } from "@/lib/report-status";
 import { reportRequestBody } from "@/lib/report-email";
 
-afterEach(() => resetReportStatusForTests());
+afterEach(() => {
+  resetReportStatusForTests();
+  vi.useRealTimers();
+});
 
 const respond = (status: number, body: unknown) =>
   vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
@@ -27,38 +31,77 @@ describe("parseReportStatus", () => {
 });
 
 describe("getReportStatus", () => {
-  it("asks GET /api/report without caching, and only once when the answer is yes", async () => {
+  it("asks GET /api/report without caching, and only once when the answer is available", async () => {
     const f = respond(200, { available: true });
-    expect(await getReportStatus(f)).toBe(true);
-    expect(await getReportStatus(f)).toBe(true);
+    expect(await getReportStatus(f)).toBe("available");
+    expect(await getReportStatus(f)).toBe("available");
     expect(f).toHaveBeenCalledTimes(1);
     const [url, init] = (f as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/report");
     expect(init.cache).toBe("no-store");
     expect(init.method ?? "GET").toBe("GET");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("is false when sending is not set up, and asks again next time", async () => {
+  it("is unavailable when sending is not set up, and asks again next time", async () => {
     const f = respond(200, { available: false });
-    expect(await getReportStatus(f)).toBe(false);
-    expect(await getReportStatus(f)).toBe(false);
+    expect(await getReportStatus(f)).toBe("unavailable");
+    expect(await getReportStatus(f)).toBe("unavailable");
     expect(f).toHaveBeenCalledTimes(2);
   });
 
-  it("is false on a server error", async () => {
-    expect(await getReportStatus(respond(500, { error: "x" }))).toBe(false);
+  it("is unavailable on a server error", async () => {
+    expect(await getReportStatus(respond(500, { error: "x" }))).toBe("unavailable");
   });
 
-  it("is false on a reply that is not JSON", async () => {
+  it("is unavailable on a reply that is not JSON", async () => {
     const f = vi.fn(async () => new Response("<html>", { status: 200 })) as unknown as typeof fetch;
-    expect(await getReportStatus(f)).toBe(false);
+    expect(await getReportStatus(f)).toBe("unavailable");
   });
 
-  it("is false when offline", async () => {
+  it("is unavailable when offline", async () => {
     const f = vi.fn(async () => {
       throw new TypeError("offline");
     }) as unknown as typeof fetch;
-    expect(await getReportStatus(f)).toBe(false);
+    expect(await getReportStatus(f)).toBe("unavailable");
+  });
+
+  it("gives up after 5 seconds and counts as unavailable, even if the request never answers", async () => {
+    expect(STATUS_TIMEOUT_MS).toBe(5_000);
+    vi.useFakeTimers();
+    let aborted = false;
+    // Never answers, and ignores the abort: the timer alone must end the wait.
+    const hang = vi.fn((_url: string, init: RequestInit) => {
+      init.signal!.addEventListener("abort", () => {
+        aborted = true;
+      });
+      return new Promise<Response>(() => {});
+    }) as unknown as typeof fetch;
+    let result: string | null = null;
+    void getReportStatus(hang).then((status) => {
+      result = status;
+    });
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(result).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(result).toBe("unavailable");
+    expect(aborted).toBe(true);
+    // Asks again next time.
+    const f = respond(200, { available: true });
+    expect(await getReportStatus(f)).toBe("available");
+  });
+
+  it("an answer just before 5 seconds still counts", async () => {
+    vi.useFakeTimers();
+    const slow = vi.fn(
+      () =>
+        new Promise<Response>((resolve) =>
+          setTimeout(() => resolve(new Response(JSON.stringify({ available: true }))), 4_900),
+        ),
+    ) as unknown as typeof fetch;
+    const status = getReportStatus(slow);
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(await status).toBe("available");
   });
 });
 
@@ -106,7 +149,6 @@ describe("sendReport", () => {
         demand_kind: "road_sticker",
         amount_ngn: 2000,
       }),
-      demand_name: null,
       date_iso: "2026-12-18",
     },
     "A-OMBUD",

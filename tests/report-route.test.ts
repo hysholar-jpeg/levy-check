@@ -4,12 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPickDemand } from "@/lib/check-session";
 import { evaluate, type Demand } from "@/lib/engine";
 import { REGISTER, getAuthority } from "@/lib/engine/data";
-import type { SendEmailInput } from "@/lib/providers/resend";
-import { SendError } from "@/lib/providers/resend";
+import type { Authority, Register } from "@/lib/engine/schema";
+import type { SendEmailInput } from "@/lib/providers/brevo";
+import { SendError } from "@/lib/providers/brevo";
 import { buildReportEmail } from "@/lib/report-email";
 import {
   handleReport,
   isReportSendingAvailable,
+  reportDayLimiter,
+  reportHourLimiter,
   reportLimiter,
   type Sender,
 } from "@/lib/server/report-handler";
@@ -17,11 +20,11 @@ import { createRateLimiter } from "@/lib/server/rate-limit";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 
-const KEY = "re_test_secret_key";
-const FROM = "Levy Check <onboarding@resend.dev>";
+const KEY = "xkeysib-test-secret-key";
+const FROM = "sender@levycheck.example";
 const INBOX = "reports-inbox@example.org";
 const env = {
-  REPORT_EMAIL_PROVIDER: "resend",
+  REPORT_EMAIL_PROVIDER: "brevo",
   REPORT_EMAIL_API_KEY: KEY,
   REPORT_EMAIL_FROM: FROM,
   REPORT_EMAIL_TO: INBOX,
@@ -40,7 +43,7 @@ const approved = buildPickDemand({
 });
 
 function body(over: Record<string, unknown> = {}) {
-  return { demand: t04, demand_name: null, date_iso: "2026-12-18", office_id: "A-OMBUD", ...over };
+  return { demand: t04, date_iso: "2026-12-18", office_id: "A-OMBUD", ...over };
 }
 
 function post(value: unknown, headers: Record<string, string> = {}): Request {
@@ -58,21 +61,34 @@ function fakeSender(sent: SendEmailInput[] = []): Sender {
   };
 }
 
-beforeEach(() => reportLimiter.reset());
-afterEach(() => vi.unstubAllEnvs());
+beforeEach(() => {
+  reportLimiter.reset();
+  reportHourLimiter.reset();
+  reportDayLimiter.reset();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
 
 describe("isReportSendingAvailable", () => {
-  it("is true with provider resend, key, from and an inbox", () => {
+  it("is true with provider brevo (any letter case), key, a sender email and an inbox", () => {
     expect(isReportSendingAvailable(env)).toBe(true);
-    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: " Resend " })).toBe(true);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: " Brevo " })).toBe(true);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: "BREVO" })).toBe(true);
   });
 
   it("is false when any part is missing or wrong", () => {
     expect(isReportSendingAvailable({})).toBe(false);
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: "" })).toBe(false);
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: "smtp" })).toBe(false);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_PROVIDER: "sendgrid" })).toBe(false);
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_API_KEY: "" })).toBe(false);
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_FROM: " " })).toBe(false);
+    // The sender is a plain email address (the sender verified in Brevo).
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_FROM: "not-an-email" })).toBe(false);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_FROM: `Levy Check <${FROM}>` })).toBe(false);
+    expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_FROM: ` ${FROM} ` })).toBe(true);
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_TO: undefined })).toBe(false);
     expect(isReportSendingAvailable({ ...env, REPORT_EMAIL_TO: "not-an-email" })).toBe(false);
   });
@@ -100,7 +116,7 @@ describe("GET /api/report", () => {
     const text = await res.text();
     expect(JSON.parse(text)).toEqual({ available: true });
     expect(res.headers.get("cache-control")).toBe("no-store");
-    for (const secret of [KEY, INBOX, "onboarding@resend.dev", "resend"]) {
+    for (const secret of [KEY, INBOX, FROM, "brevo"]) {
       expect(text).not.toContain(secret);
     }
   });
@@ -115,9 +131,10 @@ describe("POST /api/report", () => {
     const json = await res.json();
     expect(json).toEqual({ sent: true, to: "inbox", authority_id: "A-OMBUD" });
 
+    // The browser preview calls buildReportEmail with the same inputs.
     const expected = buildReportEmail({
       verdict: evaluate(t04, REGISTER),
-      session: { demand: t04, demand_name: null, date_iso: "2026-12-18" },
+      session: { demand: t04, date_iso: "2026-12-18" },
       authority: getAuthority("A-OMBUD"),
     });
     expect(sent).toHaveLength(1);
@@ -129,10 +146,55 @@ describe("POST /api/report", () => {
       text: expected.text,
     });
     expect(sent[0].text).toContain("B-STICK");
+    // Sent to the reports desk itself: no reply-to.
+    expect(sent[0]).not.toHaveProperty("replyTo");
     // The answer to the browser never carries the key or an address.
     const text = JSON.stringify(json);
     expect(text).not.toContain(KEY);
     expect(text).not.toContain(INBOX);
+  });
+
+  it("to an office: its confirmed email, with REPORT_EMAIL_TO as reply-to", async () => {
+    // Only possible with a real (not sample) register and a confirmed office email.
+    const realRegister: Register = {
+      ...REGISTER,
+      version: "1.0.0",
+      rules: REGISTER.rules.map((r) => ({ ...r, is_sample: false })),
+    };
+    const confirmed = (id: Parameters<typeof getAuthority>[0]): Authority => {
+      const a = getAuthority(id);
+      return {
+        ...a,
+        contacts: {
+          ...a.contacts,
+          email: { value: "office@example.gov.ng", verify: false, source: "Official site" },
+        },
+      };
+    };
+    const sent: SendEmailInput[] = [];
+    const res = await handleReport(post(body()), {
+      env: { ...env, REPORT_SEND_TO_OFFICES: "true" },
+      sender: fakeSender(sent),
+      data: { register: realRegister, getAuthority: confirmed },
+    });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toEqual({ sent: true, to: "office", authority_id: "A-OMBUD" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("office@example.gov.ng");
+    expect(sent[0].replyTo).toBe(INBOX);
+    expect(sent[0].from).toBe(FROM);
+    expect(JSON.stringify(json)).not.toContain(INBOX);
+
+    // Offices switched off: the inbox, and no reply-to.
+    const inbox: SendEmailInput[] = [];
+    await handleReport(post(body()), {
+      env,
+      sender: fakeSender(inbox),
+      data: { register: realRegister, getAuthority: confirmed },
+    });
+    expect(inbox[0].to).toBe(INBOX);
+    expect(inbox[0]).not.toHaveProperty("replyTo");
   });
 
   it("addresses the chosen office when it is on the route, else the first office", async () => {
@@ -177,6 +239,35 @@ describe("POST /api/report", () => {
     expect(sent[0].subject).not.toBe("Hi");
   });
 
+  it("ignores a typed demand name completely: no free text reaches the email", async () => {
+    const typed = [
+      "Call (0803) 123 4567",
+      "Mr Bello the collector is a thief",
+      "evil.com/pay",
+      "\nInjected line",
+    ];
+    const plain: SendEmailInput[] = [];
+    await handleReport(post(body()), { env, sender: fakeSender(plain), limiter: createRateLimiter(99, 60_000) });
+
+    for (const demand_name of [...typed, typed.join(" "), 5, null, "a".repeat(500)]) {
+      const sent: SendEmailInput[] = [];
+      const res = await handleReport(post(body({ demand_name })), {
+        env,
+        sender: fakeSender(sent),
+        limiter: createRateLimiter(99, 60_000),
+      });
+      expect(res.status, String(demand_name)).toBe(200);
+      expect(sent).toHaveLength(1);
+      expect(sent[0].subject).toBe(plain[0].subject);
+      expect(sent[0].text).toBe(plain[0].text);
+      for (const part of [sent[0].subject, sent[0].text]) {
+        for (const bad of ["0803", "123 4567", "Bello", "thief", "evil.com", "Injected"]) {
+          expect(part).not.toContain(bad);
+        }
+      }
+    }
+  });
+
   it("413 for a body over 4 KB", async () => {
     const sender = vi.fn(fakeSender());
     const res = await handleReport(post(body({ pad: "a".repeat(5000) })), { env, sender });
@@ -199,8 +290,6 @@ describe("POST /api/report", () => {
       body({ demand: { ...t04, confidence: 2 } }),
       body({ demand: { ...t04, missing_fields: ["name"] } }),
       body({ demand: { ...t04, collector_type: "police" } }),
-      body({ demand_name: 5 }),
-      body({ demand_name: "a".repeat(81) }),
       body({ date_iso: "18/12/2026" }),
       body({ date_iso: "2026-02-30" }),
       body({ date_iso: "2026-12-18T10:00:00Z" }),
@@ -239,8 +328,12 @@ describe("POST /api/report", () => {
       {},
       { ...env, REPORT_EMAIL_PROVIDER: "" },
       { ...env, REPORT_EMAIL_API_KEY: "" },
+      { ...env, REPORT_EMAIL_PROVIDER: "smtp" },
       { ...env, REPORT_EMAIL_FROM: "" },
+      { ...env, REPORT_EMAIL_FROM: "Levy Check" },
       { ...env, REPORT_EMAIL_TO: "" },
+      { ...env, REPORT_EMAIL_TO: "not-an-email" },
+      { ...env, REPORT_EMAIL_TO: "", REPORT_SEND_TO_OFFICES: "true" },
     ]) {
       const res = await handleReport(post(body()), { env: partial, sender });
       expect(res.status).toBe(503);
@@ -270,6 +363,74 @@ describe("POST /api/report", () => {
     }
     expect((await handleReport(post(body(), ip), { env, sender: fakeSender() })).status).toBe(429);
     expect(reportLimiter.take("192.0.2.9", Date.now() + 10 * 60_000)).toBe(true);
+  });
+
+  it("429 busy after 20 sends in one hour from all phones together, before calling the provider", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T08:00:00Z"));
+    const sent: SendEmailInput[] = [];
+    const deps = { env, sender: fakeSender(sent) };
+    for (let i = 0; i < 20; i++) {
+      const ip = { "x-forwarded-for": `203.0.113.${i + 1}` };
+      expect((await handleReport(post(body(), ip), deps)).status, `send ${i + 1}`).toBe(200);
+    }
+    // A phone that has sent nothing yet is still refused: the limit is for all phones.
+    const fresh = { "x-forwarded-for": "198.51.100.77" };
+    const res = await handleReport(post(body(), fresh), deps);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: "busy" });
+    expect(sent).toHaveLength(20);
+
+    // An hour later sending works again, and the refused phone still has its own 3 sends.
+    vi.setSystemTime(new Date("2026-12-18T09:00:00Z"));
+    for (let i = 0; i < 3; i++) {
+      expect((await handleReport(post(body(), fresh), deps)).status).toBe(200);
+    }
+    expect((await handleReport(post(body(), fresh), deps)).status).toBe(429);
+    expect(sent).toHaveLength(23);
+  });
+
+  it("429 busy after 100 sends in 24 hours from all phones together", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = new Date("2026-12-18T00:00:00Z").getTime();
+    const hour = 60 * 60_000;
+    const sent: SendEmailInput[] = [];
+    const deps = { env, sender: fakeSender(sent) };
+    let n = 0;
+    // 20 an hour (the hourly limit) for 5 hours = 100.
+    for (let h = 0; h < 5; h++) {
+      vi.setSystemTime(start + h * hour);
+      for (let i = 0; i < 20; i++) {
+        n++;
+        const ip = { "x-forwarded-for": `10.0.${h}.${i + 1}` };
+        expect((await handleReport(post(body(), ip), deps)).status, `send ${n}`).toBe(200);
+      }
+    }
+    expect(sent).toHaveLength(100);
+
+    // Hour 6: the hourly limit is fresh, but the daily one is used up.
+    vi.setSystemTime(start + 6 * hour);
+    const res = await handleReport(post(body(), { "x-forwarded-for": "192.0.2.200" }), deps);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: "busy" });
+    vi.setSystemTime(start + 23 * hour);
+    expect((await handleReport(post(body(), { "x-forwarded-for": "192.0.2.201" }), deps)).status).toBe(429);
+    expect(sent).toHaveLength(100);
+
+    // 24 hours after the first send, sending works again.
+    vi.setSystemTime(start + 24 * hour);
+    expect((await handleReport(post(body(), { "x-forwarded-for": "192.0.2.202" }), deps)).status).toBe(200);
+    expect(sent).toHaveLength(101);
+  });
+
+  it("the global limits are 20 per hour and 100 per 24 hours", () => {
+    const now = Date.now();
+    for (let i = 0; i < 20; i++) expect(reportHourLimiter.take("all", now)).toBe(true);
+    expect(reportHourLimiter.take("all", now)).toBe(false);
+    expect(reportHourLimiter.take("all", now + 60 * 60_000)).toBe(true);
+    for (let i = 0; i < 100; i++) expect(reportDayLimiter.take("all", now)).toBe(true);
+    expect(reportDayLimiter.take("all", now + 23 * 60 * 60_000)).toBe(false);
+    expect(reportDayLimiter.take("all", now + 24 * 60 * 60_000)).toBe(true);
   });
 
   it("502 send_failed when the provider fails, with nothing leaked", async () => {

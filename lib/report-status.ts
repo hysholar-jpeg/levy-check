@@ -1,10 +1,18 @@
 // Browser side: ask the server once per page load whether one-tap report
-// sending is set up. Any failure (offline, error, odd answer) counts as "no",
-// so the Report screen stays as it was, with copy, WhatsApp and email.
+// sending is set up. Any failure (offline, error, odd answer, or no answer
+// within 5 seconds) counts as "unavailable", so the Report screen stays as it
+// was, with copy, WhatsApp and email.
 import type { AuthorityId } from "./engine";
 import type { ReportRequestBody } from "./report-email";
 
-let pending: Promise<boolean> | null = null;
+/** "unknown" only until the answer (or the 5 second limit) comes. */
+export type ReportStatus = "unknown" | "available" | "unavailable";
+export type ReportStatusAnswer = Exclude<ReportStatus, "unknown">;
+
+/** How long the Report screen waits for the answer. */
+export const STATUS_TIMEOUT_MS = 5_000;
+
+let pending: Promise<ReportStatusAnswer> | null = null;
 
 export function parseReportStatus(body: unknown): boolean {
   return (
@@ -14,16 +22,30 @@ export function parseReportStatus(body: unknown): boolean {
   );
 }
 
-export function getReportStatus(fetcher: typeof fetch = fetch): Promise<boolean> {
+export function getReportStatus(
+  fetcher: typeof fetch = fetch,
+  timeoutMs: number = STATUS_TIMEOUT_MS,
+): Promise<ReportStatusAnswer> {
   if (pending) return pending;
-  pending = fetcher("/api/report", { cache: "no-store" })
-    .then(async (res) => (res.ok ? parseReportStatus(await res.json()) : false))
-    .catch(() => false)
-    .then((available) => {
-      // Ask again next time if the answer was "no" (it may have been a network blip).
-      if (!available) pending = null;
-      return available;
-    });
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const giveUp = new Promise<ReportStatusAnswer>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve("unavailable");
+    }, timeoutMs);
+  });
+  const ask = fetcher("/api/report", { cache: "no-store", signal: controller.signal })
+    .then(async (res): Promise<ReportStatusAnswer> =>
+      res.ok && parseReportStatus(await res.json()) ? "available" : "unavailable",
+    )
+    .catch((): ReportStatusAnswer => "unavailable");
+  pending = Promise.race([ask, giveUp]).then((status) => {
+    clearTimeout(timer);
+    // Ask again next time if the answer was "no" (it may have been a network blip).
+    if (status !== "available") pending = null;
+    return status;
+  });
   return pending;
 }
 

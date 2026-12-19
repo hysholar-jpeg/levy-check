@@ -16,7 +16,7 @@ Built for the Kwara AI Summit 2.0 Hackathon (Govern track). The full spec is in 
 - **How to pay or where to report.** The Report screen lists the offices to contact in order, with only verified contact details, and a ready-to-send message in English and Yoruba (copy, WhatsApp, email).
 - **My Cases** keeps saved reports on this phone only, with a follow-up date and an escalation message.
 - **Verdicts come from fixed rules in code** (`lib/engine`) using the list in `data/register.json`. AI never decides whether a levy is legal; it only reads a photo or message into fields and drafts the message.
-- **No accounts, no sign-in.** Nothing about you is stored on a server. Photos are shrunk in the browser, used once, and never stored.
+- **No accounts, no sign-in.** Nothing is kept on our server. If you tap **Send report**, the report is emailed to the Levy Check reports desk without your name or phone number. Photos are shrunk in the browser, used once, and never stored.
 
 ## Run it
 
@@ -40,13 +40,16 @@ See [`.env.example`](.env.example). All are server-side only.
 | `AI_PROVIDER` | Which model provider the server calls. Only `anthropic` is implemented. |
 | `AI_MODEL` | Model name for that provider. |
 | `AI_API_KEY` | The provider key. Never commit it. |
-| `REPORT_EMAIL_PROVIDER` | The email service that sends one-tap reports. Only `resend` is implemented. |
-| `REPORT_EMAIL_API_KEY` | The Resend API key. Secret: set it in Vercel only, never in the repo. |
-| `REPORT_EMAIL_FROM` | The sender shown on each report, e.g. `Levy Check <onboarding@resend.dev>`. |
-| `REPORT_EMAIL_TO` | The Levy Check inbox that receives every report and passes it to the office. |
-| `REPORT_SEND_TO_OFFICES` | Keep `false`. With `true`, a report goes straight to an office only if its email is confirmed (`verify: false`, with a source) and the register is not sample data; otherwise it still goes to `REPORT_EMAIL_TO`. |
+| `REPORT_EMAIL_PROVIDER` | The email service that sends one-tap reports. Only `brevo` is implemented (any letter case). |
+| `REPORT_EMAIL_API_KEY` | The Brevo API key. Secret: set it in Vercel only, never in the repo. |
+| `REPORT_EMAIL_FROM` | The sender address, a plain email address such as `reports@example.org`. It must be a sender verified in Brevo. |
+| `REPORT_EMAIL_TO` | The Levy Check inbox (the reports desk) that receives every report and passes it to the office. |
+| `REPORT_SEND_TO_OFFICES` | Keep `false`. With `true`, a report goes straight to an office only if its email is confirmed (`verify: false`, with a source) and the register is not sample data; otherwise it still goes to `REPORT_EMAIL_TO`. A report sent to an office has `REPORT_EMAIL_TO` as its reply-to address. |
 
-The **Send report** button shows only when `REPORT_EMAIL_PROVIDER`, `REPORT_EMAIL_API_KEY`, `REPORT_EMAIL_FROM` and `REPORT_EMAIL_TO` are all set; otherwise the Report screen keeps the copy, WhatsApp and email drafts. With Resend's test sender (`onboarding@resend.dev`), mail can only go to the Resend account owner's own address, so `REPORT_EMAIL_TO` must be that address until you verify your own domain in Resend.
+The **Send report** button shows only when `REPORT_EMAIL_PROVIDER` is `brevo`, `REPORT_EMAIL_API_KEY` is set, and `REPORT_EMAIL_FROM` and `REPORT_EMAIL_TO` are both valid email addresses; otherwise the Report screen keeps the copy, WhatsApp and email drafts. `GET /api/report` only says `true` or `false`; it never shows a setting.
+
+- The sender address must be verified in Brevo first.
+- The free Brevo plan has a daily sending limit.
 
 ## Deploy (Vercel)
 

@@ -8,11 +8,9 @@ import type { Authority, Register } from "@/lib/engine/schema";
 import en from "@/lib/i18n/en.json";
 import yo from "@/lib/i18n/yo.json";
 import {
-  REPORT_SEPARATOR,
   buildReportDrafts,
   buildReportEmail,
   chooseRecipient,
-  cleanDemandName,
   isReportable,
   registerIsSample,
   reportRequestBody,
@@ -41,7 +39,7 @@ const t04Demand = demand({
   amount_ngn: 2000,
 });
 const t04Verdict = evaluate(t04Demand, REGISTER);
-const t04Session = { demand: t04Demand, demand_name: null, date_iso: "2026-12-18" };
+const t04Session = { demand: t04Demand, date_iso: "2026-12-18" };
 const ombud = getAuthority("A-OMBUD");
 const BSTICK = REGISTER.rules.find((r) => r.id === "B-STICK")!;
 
@@ -54,25 +52,27 @@ describe("buildReportEmail", () => {
     expect(email.subject).not.toContain("[");
   });
 
-  it("says in English and in Yoruba that it was sent anonymously", () => {
+  it("says in English that it was sent anonymously", () => {
     expect(email.text).toContain(en["complaint.anonymous"]);
-    expect(email.text).toContain(yo["complaint.anonymous"]);
     expect(en["complaint.anonymous"]).toBe(
       "Sent anonymously through Levy Check. Levy Check does not collect the sender's name or phone number.",
     );
   });
 
-  it("is the English body, a ---- line, then the Yoruba body", () => {
+  it("is the English anonymous draft only: no ---- line and no Yoruba", () => {
     const drafts = buildReportDrafts({ verdict: t04Verdict, session: t04Session, authority: ombud });
-    expect(email.text).toBe(`${drafts.en.body}\n\n${REPORT_SEPARATOR}\n\n${drafts.yo.body}`);
-    expect(REPORT_SEPARATOR).toBe("----");
-    expect(email.subject).toBe(drafts.en.subject);
+    expect(email).toEqual({ subject: drafts.en.subject, text: drafts.en.body });
+    expect(email.text).not.toContain("----");
+    expect(email.text).not.toContain(yo["complaint.anonymous"]);
+    expect(email.text).not.toContain(drafts.yo.body);
+    expect(email.text).not.toContain("Ìlànà");
+    expect(email.text).not.toContain(ombud.name_yo);
 
     // The template with the placeholder lines swapped for the anonymous line.
     for (const lang of ["en", "yo"] as const) {
       const template = buildComplaint({
         verdict: t04Verdict,
-        session: { ...t04Session, trade: null },
+        session: { ...t04Session, trade: null, demand_name: null },
         authority: ombud,
         lang,
       });
@@ -83,13 +83,36 @@ describe("buildReportEmail", () => {
     }
   });
 
-  it("cites B-STICK and its source for the T04 demand, in both languages", () => {
+  it("cites B-STICK and its source for the T04 demand, once, in English", () => {
     expect(email.text).toContain("Rule B-STICK");
-    expect(email.text).toContain("Ìlànà B-STICK");
-    expect(email.text.split(BSTICK.source_title).length - 1).toBe(2);
+    expect(email.text.split(BSTICK.source_title).length - 1).toBe(1);
     expect(email.text).toContain(ombud.name_en);
-    expect(email.text).toContain(ombud.name_yo);
     expect(email.text).toContain("2,000");
+  });
+
+  it("never offers a photo of the ticket (nobody can send it), in either language", () => {
+    const fromPhoto = { ...t04Demand, source: "photo" as const, confidence: 0.9 };
+    const verdict = evaluate(fromPhoto, REGISTER);
+    const session = { demand: fromPhoto, date_iso: "2026-12-18" };
+    // The template the user sends themselves still has the photo line.
+    const template = buildComplaint({
+      verdict,
+      session: { ...session, trade: null, demand_name: null },
+      authority: ombud,
+      lang: "en",
+    });
+    expect(template.body).toContain(en["complaint.photo"]);
+
+    const photoEmail = buildReportEmail({ verdict, session, authority: ombud });
+    expect(photoEmail.text).not.toContain(en["complaint.photo"]);
+    expect(photoEmail.text.toLowerCase()).not.toContain("photo");
+    expect(photoEmail.text).not.toMatch(/\n\n\n/);
+    expect(photoEmail.text).toContain(`${en["complaint.thanks"]}\n${en["complaint.anonymous"]}`);
+
+    const drafts = buildReportDrafts({ verdict, session, authority: ombud });
+    expect(drafts.yo.body).not.toContain(yo["complaint.photo"]);
+    expect(drafts.yo.body).not.toMatch(/\n\n\n/);
+    expect(photoEmail.text).toBe(drafts.en.body);
   });
 
   it("never includes the trade, even when the session has one", () => {
@@ -102,56 +125,69 @@ describe("buildReportEmail", () => {
     expect(withTrade.text).not.toContain("rider");
   });
 
-  it("has no line breaks in the subject, even if the demand name has them, and caps it at 200", () => {
-    const named = buildReportEmail({
+  it("ignores any typed demand name: the email is built as if it were null", () => {
+    // A name typed by the user is free text: it is never put in the email.
+    const typed = [
+      "Call (0803) 123 4567",
+      "Mr Bello the collector is a thief",
+      "evil.com/pay",
+      "\nInjected line",
+      "security\r\nlevy",
+    ];
+    for (const demand_name of typed) {
+      const named = buildReportEmail({
+        verdict: t04Verdict,
+        session: { ...t04Session, demand_name } as typeof t04Session,
+        authority: ombud,
+      });
+      expect(named, demand_name).toEqual(email);
+    }
+    const all = buildReportEmail({
       verdict: t04Verdict,
-      session: { ...t04Session, demand_name: "security\r\nlevy\nfor\rroad" },
+      session: { ...t04Session, demand_name: typed.join(" ") } as typeof t04Session,
       authority: ombud,
     });
-    expect(named.subject).not.toMatch(/[\r\n]/);
-    expect(named.subject).toContain("security");
-
-    const long = buildReportEmail({
-      verdict: t04Verdict,
-      session: { ...t04Session, demand_name: "x\n".repeat(200) },
-      authority: ombud,
-    });
-    expect(long.subject).not.toMatch(/[\r\n]/);
-    expect(long.subject.length).toBeLessThanOrEqual(200);
+    for (const text of [all.subject, all.text]) {
+      for (const bad of ["0803", "123 4567", "Bello", "thief", "evil.com", "Injected", "security"]) {
+        expect(text).not.toContain(bad);
+      }
+    }
+    expect(all.subject).not.toMatch(/[\r\n]/);
   });
 
-  it("drops emails, links and phone numbers typed into the demand name", () => {
-    const named = buildReportEmail({
-      verdict: t04Verdict,
-      session: { ...t04Session, demand_name: "levy call 08012345678 or a@b.com www.x.ng" },
+  it("describes the demand by the register rule name, or the generic words when there is no rule", () => {
+    expect(email.subject).toContain(BSTICK.name_en);
+    const other = demand({ demand_kind: "other", amount_ngn: 1500 });
+    const otherVerdict = evaluate(other, REGISTER);
+    expect(otherVerdict.rule).toBeNull();
+    const generic = buildReportEmail({
+      verdict: otherVerdict,
+      session: { demand: other, demand_name: "Mr Bello security levy" } as unknown as typeof t04Session,
       authority: ombud,
     });
-    expect(named.text).not.toContain("08012345678");
-    expect(named.text).not.toContain("a@b.com");
-    expect(named.text).not.toContain("www.");
+    expect(generic.subject).toContain(en["complaint.generic_demand"]);
+    expect(generic.text).not.toContain("Bello");
+  });
+
+  it("keeps the subject on one line and at most 200 characters", () => {
+    expect(email.subject).not.toMatch(/[\r\n]/);
+    expect(email.subject.length).toBeLessThanOrEqual(200);
   });
 });
 
-describe("reportRequestBody and cleanDemandName", () => {
-  it("sends only the demand, a cleaned name, the date and the office", () => {
+describe("reportRequestBody", () => {
+  it("sends only the demand, the date and the office: never the typed name", () => {
     const body = reportRequestBody(
-      { ...t04Session, demand_name: "  road sticker 08012345678 " },
+      { ...t04Session, demand_name: "Mr Bello 08031234567" } as typeof t04Session,
       "A-OMBUD",
     );
     expect(body).toEqual({
       demand: t04Demand,
-      demand_name: "road sticker",
       date_iso: "2026-12-18",
       office_id: "A-OMBUD",
     });
-    expect(Object.keys(body).sort()).toEqual(["date_iso", "demand", "demand_name", "office_id"]);
-  });
-
-  it("caps the name at 80 characters and turns an empty name into null", () => {
-    expect(cleanDemandName("a".repeat(100))).toBe("a".repeat(80));
-    expect(cleanDemandName("   ")).toBeNull();
-    expect(cleanDemandName("www.example.com")).toBeNull();
-    expect(cleanDemandName(null)).toBeNull();
+    expect(Object.keys(body).sort()).toEqual(["date_iso", "demand", "office_id"]);
+    expect(JSON.stringify(body)).not.toContain("Bello");
   });
 });
 

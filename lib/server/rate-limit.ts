@@ -6,25 +6,31 @@ import "server-only";
 export interface RateLimiter {
   /** True when the request is allowed (and counts it). */
   take(key: string, now?: number): boolean;
+  /** True when take() would allow the request. Does not count it. */
+  allows(key: string, now?: number): boolean;
   reset(): void;
 }
 
 export function createRateLimiter(limit: number, windowMs: number): RateLimiter {
   const hits = new Map<string, { start: number; count: number }>();
+  const allows = (key: string, now: number) => {
+    const entry = hits.get(key);
+    return !entry || now - entry.start >= windowMs || entry.count < limit;
+  };
   return {
     take(key, now = Date.now()) {
       // Drop old windows so the map cannot grow without end.
       if (hits.size > 5000) {
         for (const [k, v] of hits) if (now - v.start >= windowMs) hits.delete(k);
       }
+      if (!allows(key, now)) return false;
       const entry = hits.get(key);
-      if (!entry || now - entry.start >= windowMs) {
-        hits.set(key, { start: now, count: 1 });
-        return true;
-      }
-      if (entry.count >= limit) return false;
-      entry.count++;
+      if (!entry || now - entry.start >= windowMs) hits.set(key, { start: now, count: 1 });
+      else entry.count++;
       return true;
+    },
+    allows(key, now = Date.now()) {
+      return allows(key, now);
     },
     reset() {
       hits.clear();
