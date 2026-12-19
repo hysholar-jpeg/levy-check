@@ -86,6 +86,15 @@ Result: all 11 browser cases pass; 174 unit tests pass; no console errors; no ho
 Not tested: photo and text reading with a real model (no key in this session); any case on a real phone or on mobile data. These are for the human.
 Commits: ee1e7b9 and the README and log commit after it.
 
+## Phase 8: go live with AI on, fix the phone photo button, add English voice input
+Prompt (short): deploy the repo to Vercel; turn AI on; "it only brings camera mode on phone and no import from media"; "add a voice note input that understands English, Yoruba and pidgin"; then "Just use only English speech to text. Implement the easiest one with no or little external reliance."
+What the agent did: a second Claude session, working in the human's Chrome, deployed the repo to Vercel (project `levy-check`, auto-deploys from `main`). The human added the AI key in Vercel themselves; the agent never saw it. The agent then ran T11, T12, T13 and the Report screen live with AI on, fixed the photo button, and built the English voice input (decision below).
+How I tested it: on https://levy-check.vercel.app in desktop Chrome. T11 (Pidgin text): Different amount, Rule L-DT, no-receipt flag. T12 (injection): Not allowed, Rule B-STICK, the instruction ignored. T13 (a Yoruba sentence about a shop fee): Different amount against the sample N5,000 per year, Rule L-SHOP, the whole result screen in Yoruba. Report screen: the English draft was marked "Drafted with AI", cited B-STICK and had the name and phone placeholders; the Yoruba draft was marked "Drafted from our template". Voice input: 248 unit tests, lint and a production build pass; 35 browser checks with a fake recognizer (unsupported browser, listening, errors, language fallback, leaving the screen while listening, Yoruba labels, the 2,000-character cap); then the live site, with a fake recognizer, through "Read my message" to the review screen.
+What was wrong: on a real phone the photo button only opened the camera. The file input had `capture="environment"`, which forces the camera. Removing that one attribute lets people choose a photo from the gallery or files.
+What I redirected or changed: the human asked for voice in English, Yoruba and Pidgin. The agent reported that mixed English-Yoruba speech is unreliable in every speech-to-text system it found, so the human narrowed it to English only, with no server code.
+Not tested: photo reading with a real model (T09, T10); the microphone with a real voice on a phone; any case on a real phone.
+Commits: 2ce2e86 (photo button); f00b5e4, 8975d2f, f158c86, 7e03661, 638edb6, d7dc1b7, 969b7d8 and 64197fb (voice input and its docs).
+
 ## Decisions
 - The Build Pack (`docs/BRIEF.md`) is the source of truth, chosen by the human over the earlier starter brief.
 - The human asked for all phases in one go with a 1-hour deadline, so phases are built back to back, with parallel agents where the work does not overlap.
