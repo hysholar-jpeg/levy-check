@@ -21,6 +21,7 @@ import {
 import type { AuthorityId, Demand, Status } from "./engine";
 import type { Authority, Register } from "./engine/schema";
 import { translate, type Language } from "./i18n";
+import { isReportRef } from "./report-ref";
 
 export const MAX_SUBJECT_CHARS = 200;
 
@@ -46,6 +47,12 @@ export interface ReportEmailInput {
   session: ReportSession;
   /** The office the message is addressed to. */
   authority: Pick<Authority, "id" | "name_en" | "name_yo">;
+  /**
+   * The reference number (lib/report-ref.ts). Only the server has one: it
+   * starts the subject and is the last line of the body. Without it (the
+   * browser preview) the email is the same apart from the reference.
+   */
+  ref?: string;
 }
 
 export interface ReportDraft {
@@ -111,10 +118,19 @@ export function buildReportDrafts(input: ReportEmailInput): Record<Language, Rep
   return { en: anonymousDraft(input, "en"), yo: anonymousDraft(input, "yo") };
 }
 
-/** The email: the English anonymous draft only (subject and body). */
+/**
+ * The email: the English anonymous draft only (subject and body). With a ref,
+ * the subject starts with "[LC-...] " and the body ends with "Reference: LC-..."
+ * (English, like the rest of the email). A ref in any other format throws.
+ */
 export function buildReportEmail(input: ReportEmailInput): ReportEmail {
   const en = anonymousDraft(input, "en");
-  return { subject: en.subject, text: en.body };
+  if (input.ref === undefined) return { subject: en.subject, text: en.body };
+  if (!isReportRef(input.ref)) throw new Error("buildReportEmail: not a reference number");
+  return {
+    subject: cleanSubject(`[${input.ref}] ${en.subject}`),
+    text: `${en.body}\n\nReference: ${input.ref}`,
+  };
 }
 
 /** What the browser posts: the demand, the date and the office. Never the typed name. */

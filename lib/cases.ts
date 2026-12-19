@@ -27,6 +27,14 @@ export interface Case {
   follow_up_date: string;
   /** ISO time the escalation draft was made, or null. */
   escalated_at: string | null;
+  /**
+   * The reference number of a report sent with Send report (LC-YYMMDD-XXXX),
+   * or null when the server gave none. Absent for cases saved without sending
+   * and for cases saved before this field existed.
+   */
+  report_ref?: string | null;
+  /** ISO time the report was sent with Send report. Absent like report_ref. */
+  sent_at?: string | null;
 }
 
 /** The fields a caller supplies; id, created_at and the defaults are filled in. */
@@ -104,7 +112,10 @@ function isCase(v: unknown): v is Case {
     isDraft(drafts.en) &&
     isDraft(drafts.yo) &&
     str(c.follow_up_date) &&
-    strOrNull(c.escalated_at)
+    strOrNull(c.escalated_at) &&
+    // Optional: older cases do not have them.
+    (c.report_ref === undefined || strOrNull(c.report_ref)) &&
+    (c.sent_at === undefined || strOrNull(c.sent_at))
   );
 }
 

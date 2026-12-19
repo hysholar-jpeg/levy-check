@@ -175,6 +175,40 @@ describe("buildReportEmail", () => {
   });
 });
 
+describe("buildReportEmail with a reference number", () => {
+  const input = { verdict: t04Verdict, session: t04Session, authority: ombud };
+  const plain = buildReportEmail(input);
+  const REF = "LC-261219-4F7K";
+
+  it("without a ref is exactly as before (the browser preview)", () => {
+    expect(buildReportEmail({ ...input, ref: undefined })).toEqual(plain);
+    expect(plain.subject).not.toContain("LC-");
+    expect(plain.text).not.toContain("Reference");
+  });
+
+  it("puts the ref at the start of the subject and as the last line of the body, in English", () => {
+    const withRef = buildReportEmail({ ...input, ref: REF });
+    expect(withRef.subject).toBe(`[${REF}] ${plain.subject}`);
+    expect(withRef.text).toBe(`${plain.text}\n\nReference: ${REF}`);
+    expect(withRef.text.split("\n").at(-1)).toBe(`Reference: ${REF}`);
+    // Apart from the reference, the sent text is the preview.
+    expect(withRef.text.replace(`\n\nReference: ${REF}`, "")).toBe(plain.text);
+    expect(withRef.subject.replace(`[${REF}] `, "")).toBe(plain.subject);
+  });
+
+  it("with a ref the subject is still one line of at most 200 characters", () => {
+    const withRef = buildReportEmail({ ...input, ref: REF });
+    expect(withRef.subject.length).toBeLessThanOrEqual(200);
+    expect(withRef.subject).not.toMatch(/[\r\n]/);
+  });
+
+  it("refuses a ref that is not in the LC-YYMMDD-XXXX format", () => {
+    for (const bad of ["LC-261219-0000", "x\nBcc: a@b.c", "LC-261219-4F7K\n", ""]) {
+      expect(() => buildReportEmail({ ...input, ref: bad }), JSON.stringify(bad)).toThrow();
+    }
+  });
+});
+
 describe("reportRequestBody", () => {
   it("sends only the demand, the date and the office: never the typed name", () => {
     const body = reportRequestBody(
