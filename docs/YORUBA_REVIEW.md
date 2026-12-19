@@ -285,6 +285,14 @@ How to review: read each Yoruba line. If it is wrong or unnatural, write the bet
 | `scan.try_again` | Try again | Gbìyànjú lẹ́ẹ̀kan sí i | |
 | `scan.unavailable` | Photo and text reading is not available right now. You can still answer a few questions. | Kíka fọ́tò àti ọ̀rọ̀ kò sí ní báyìí. O ṣì lè dáhùn ìbéèrè díẹ̀. | |
 | `scan.use_questions` | Answer a few questions | Dáhùn ìbéèrè díẹ̀ | |
+| `scan.voice_denied` | The microphone is blocked. Allow the microphone for this site in your browser, or type instead. | A ti dí gbohùngbohùn. Gba gbohùngbohùn láàyè fún ojú-òpó yìí nínú aṣàwákiri rẹ, tàbí kọ ọ́ dípò. | |
+| `scan.voice_failed` | Voice did not work. Please type instead. | Ohùn kò ṣiṣẹ́. Jọ̀wọ́ kọ ọ́ dípò. | |
+| `scan.voice_hint` | Speak in English. Check the words in the box before you tap Read my message. | Sọ̀rọ̀ ní èdè Gẹ̀ẹ́sì. Ṣàyẹ̀wò àwọn ọ̀rọ̀ inú àpótí náà kí o tó tẹ Ka ọ̀rọ̀ mi. | |
+| `scan.voice_listening` | Listening. Speak in English. | À ń gbọ́. Sọ̀rọ̀ ní èdè Gẹ̀ẹ́sì. | |
+| `scan.voice_no_speech` | We did not hear anything. Tap the microphone button and try again. | A kò gbọ́ nǹkankan. Tẹ bọ́tìnì gbohùngbohùn kí o tún gbìyànjú. | |
+| `scan.voice_privacy` | Your phone's browser turns your voice into words and may send the sound to its maker (Chrome sends it to Google). We never receive or keep the sound. | Ẹ̀rọ aṣàwákiri fóònù rẹ ló ń sọ ohùn rẹ di ọ̀rọ̀, ó sì lè fi ohùn náà ránṣẹ́ sí olùṣe é (Chrome máa ń fi ránṣẹ́ sí Google). A kò ní gba ohùn náà, a kò sì ní tọ́jú rẹ̀. | |
+| `scan.voice_start` | Speak instead of typing | Sọ̀rọ̀ dípò kíkọ | |
+| `scan.voice_stop` | Stop | Dáwọ́ dúró | |
 | `step.ask_receipt` | Ask for an official receipt or ticket. Keep it, or take a photo of the ticket only (not people's faces). | Béèrè rìsíìtì tàbí tíkẹ́ẹ̀tì ti ìjọba. Tọ́jú rẹ̀, tàbí ya fọ́tò tíkẹ́ẹ̀tì nìkan (kì í ṣe ojú àwọn ènìyàn). | |
 | `step.report_after` | Report it afterwards through the offices we show you. | Lẹ́yìn náà, fi ọ̀rọ̀ náà tó àwọn ọ́fíìsì tí a fi hàn ọ́ létí. | |
 | `step.stay_calm` | You do not need to argue with anyone. Stay calm and safe. | O kò nílò láti bá ẹnikẹ́ni jiyàn. Fara balẹ̀, kí o sì wà láìléwu. | |
