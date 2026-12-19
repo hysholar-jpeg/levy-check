@@ -107,6 +107,18 @@ How it was tested: 260 unit tests, typecheck, lint and build pass. A browser run
 Not tested: a real email through Brevo (the key goes in Vercel, not here); a real phone.
 Commits: wave3-pick 3c80b0f, 75f8239; wave3-send up to 45d106b; merge and test fix 862fd7c; wave4-pick up to ab60fb3; wave4-send up to 05f980e; review fixes ea9ba84; contacts ea2de0c; docs after it.
 
+## Phase 9 (human request): report confirmation page and a warmer home page
+Prompts (the human's words): "a confirmation page for the succesful report", then "the landing page it too plain". Also: "do this [turn on one-tap sending] or give prompt for claude extension to do it now".
+What the agent did: one workflow with two build agents in their own worktrees, each followed by a reviewer (an adversarial reviewer for the confirmation page, a visual critic with screenshots for the home page). The agent then merged both branches and fixed the confirmed findings on `main`. Turning on sending is the human's step: the agent wrote a **Prompt for Claude extension**; the Claude extension in the human's Chrome added the non-secret Brevo settings in Vercel, and the human creates and pastes the key themselves.
+- Confirmation page `/report/sent`: a green tick, "Your report has been sent.", a reference number made on the server (`LC-YYMMDD-XXXX`, from 31 letters and digits that cannot be confused, chosen without bias), a Copy button, where it went, what was reported (rule, amount, answer, send time), three next steps with the follow-up date My Cases uses, and buttons to check another demand, open My Cases or go home. The reference is also at the start of the email subject and on the last line of the email body. The page reads a small receipt in the phone's session storage that holds only 9 fixed fields (no typed text). Opening the page with no report shows "No report has been sent yet." The service worker caches the page (cache name bumped to `levycheck-v2`).
+- Found by the build agent in the browser: Next.js keeps hidden pages alive, so after sending and coming back, the Send button stayed on "Sending..." and could not be tapped. Fixed following the bundled Next.js guide on preserving UI state.
+- Found by the reviewer, fixed by the agent: if a person saved check A with Save, then started a new check B in the same tab and tapped Send, B's reference number was written onto A's case and no case was saved for B. Now each check gets a fresh Report screen (keyed by the check), and Send only updates a saved case that matches the current answer.
+- Home page: navy band with the tagline and a receipt picture (inline SVG, no image files), a white card with the main button "Check a demand" (2 quick questions), "Photo, message or voice" and My Cases with a count, the sample-data notice, How it works in 3 steps, Good to know (rules decide, no sign-in, checks work without internet, English and Yorùbá) and a Stay safe card.
+- Found by the visual critic (score 7 of 10), fixed by the agent: the sample-data notice had moved to the bottom of a 2-screen page (moved back to the first screen); the second button was taller than the main one on phones; the name showed twice; one-word last lines at 320px; a curved amber edge on the Stay safe card; four trust boxes looked like buttons; step 3 promised "one tap", which is only true once the Brevo key is set (now "Pay the right way, or send a report."). Also: My Cases now shows the reference number of a sent report, and the Yoruba for "My Cases" is now the same everywhere.
+How it was tested: 319 unit tests, typecheck, lint and production build pass. Browser on the production build at 375px with a faked send answer: 38 confirmation-page checks pass (one POST on a double tap, heading focused, reference shown and copied, 9 receipt fields, one case with the reference, no resend on reload, Back or Forward, empty and tampered receipts, Yoruba, 48px targets, 16px text, offline); Save then Send in one check makes one case; a new check after Save gets its own case. Home page at 320, 375 and 1280px in English and Yoruba: no horizontal scroll, no target under 48px, no console errors, the sample notice starts at 581px at 375x800. The JS and CSS sent to the phone grew by about 4 to 5 KB (gzip).
+Not tested: a real email through Brevo (waiting for the key in Vercel); a real phone.
+Commits: wave5-sent d55b54b to 76d6c79; wave5-home fc33324 to 9d242ab; merges d0f8d08 and a275bab; review fixes and docs after them.
+
 ## Decisions
 - The Build Pack (`docs/BRIEF.md`) is the source of truth, chosen by the human over the earlier starter brief.
 - The human asked for all phases in one go with a 1-hour deadline, so phases are built back to back, with parallel agents where the work does not overlap.
@@ -150,6 +162,8 @@ Commits: wave3-pick 3c80b0f, 75f8239; wave3-send up to 45d106b; merge and test f
 - Send report goes to the Levy Check reports desk (`REPORT_EMAIL_TO`), not straight to a ministry, while the register is sample data: a "different amount" report against a sample amount could be wrong. Direct sending needs all three: `REPORT_SEND_TO_OFFICES=true`, an office email confirmed on its official website (`verify: false`), and a register with no sample data.
 - The sent email is anonymous and English only, and contains no text typed by the user. The user's own typed name stays only in the messages they send themselves (copy, WhatsApp, email).
 - Email provider: Brevo, chosen by the human.
+- The reference number is made on the server and only after the email was accepted, so a failed send never shows a number. Dates on the confirmation page are numbers only (19/12/2026, 10:41) because phone browsers have no Yoruba month names.
+- Home step 3 says "send a report", not "in one tap", so it stays true when the Brevo key is not set and the app falls back to copy, WhatsApp and email.
 
 ## Yoruba strings to review
 | Key | English | Yoruba draft | Question for the reviewer |
@@ -167,3 +181,12 @@ Commits: wave3-pick 3c80b0f, 75f8239; wave3-send up to 45d106b; merge and test f
 | scan.voice_privacy | Your phone's browser turns your voice into words and may send the sound to its maker (Chrome sends it to Google). We never receive or keep the sound. | Ẹ̀rọ aṣàwákiri fóònù rẹ ló ń sọ ohùn rẹ di ọ̀rọ̀, ó sì lè fi ohùn náà ránṣẹ́ sí olùṣe é (Chrome máa ń fi ránṣẹ́ sí Google). A kò ní gba ohùn náà, a kò sì ní tọ́jú rẹ̀. | Are "ẹ̀rọ aṣàwákiri" (browser) and "olùṣe é" (its maker) natural? |
 | scan.voice_start | Speak instead of typing | Sọ̀rọ̀ dípò kíkọ | Is "Sọ̀rọ̀ dípò kíkọ" natural for "Speak instead of typing"? |
 | scan.voice_stop | Stop | Dáwọ́ dúró | Is "Dáwọ́ dúró" the right "Stop" for a button? |
+| sent.ref_title | Your reference number | Nọ́ńbà ìtọ́kasí rẹ | Is "nọ́ńbà ìtọ́kasí" a natural, plain way to say "reference number"? |
+| sent.ref_keep | Keep this number. Say it if you follow up. | Tọ́jú nọ́ńbà yìí. Sọ ọ́ tí o bá ń tẹ̀lé ẹ̀sùn náà. | Does "tí o bá ń tẹ̀lé ẹ̀sùn náà" read as "if you follow up on the report"? |
+| sent.next_title | What happens next | Ohun tí yóò ṣẹlẹ̀ tókàn | Is "tókàn" right, or is "lẹ́yìn èyí" more natural? |
+| sent.no_promise | We cannot promise a reply. Your name and phone number were not sent. | A kò lè ṣèlérí pé wọn yóò dáhùn. A kò fi orúkọ rẹ tàbí nọ́ńbà fóònù rẹ ránṣẹ́. | Is "ṣèlérí" (promise) plain enough? |
+| sent.label_sent | Sent on | Ọjọ́ tí a fi ránṣẹ́ | The value has a time as well as a date. Is this still right? |
+| home.trust_rules | Rules decide, not AI | Ìlànà ló ń pinnu, kì í ṣe AI | "Ìlànà" (rule) or "òfin" (law)? The About page uses "àwọn òfin". |
+| home.trust_private | No sign-in. No name needed. | Kò sí wíwọlé. A kò nílò orúkọ rẹ. | Is "wíwọlé" understood as sign-in? Would "Kò sí àkáǹtì" be clearer? |
+| home.safety_text | Do not argue with collectors. Ask for a receipt, keep the ticket, and report afterwards. | Má ṣe bá àwọn agbowó jiyàn. Béèrè fún rìsíìtì, tọ́jú tíkẹ́ẹ̀tì náà, kí o sì fi ẹ̀sùn sílẹ̀ lẹ́yìn náà. | Is "agbowó" neutral (not accusing) for collectors? |
+| home.cases | My Cases | Àwọn Ẹ̀sùn Mi | Changed from "Àwọn Ẹjọ́ Mi" to match the My Cases page title. Confirm. |
