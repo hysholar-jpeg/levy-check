@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import en from "@/lib/i18n/en.json";
 import yo from "@/lib/i18n/yo.json";
@@ -64,5 +66,48 @@ describe("translate and interpolate", () => {
     expect(isLanguage("yo")).toBe(true);
     expect(isLanguage("fr")).toBe(false);
     expect(isLanguage(null)).toBe(false);
+  });
+});
+
+/** Every .ts, .tsx and .js file under these folders (the app's own code). */
+function sourceFiles(dirs: string[]): string[] {
+  const out: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (/\.(tsx?|js)$/.test(name)) out.push(path);
+    }
+  };
+  dirs.forEach(walk);
+  return out;
+}
+
+describe("removed strings", () => {
+  // The small success panel on the Report screen was replaced by the page
+  // /report/sent. Its strings that nothing uses any more are gone.
+  const REMOVED = ["report.sent_saved"];
+
+  it("are in neither dictionary", () => {
+    for (const key of REMOVED) {
+      expect(Object.keys(en), key).not.toContain(key);
+      expect(Object.keys(yo), key).not.toContain(key);
+    }
+  });
+
+  it("are not used anywhere in the app's code", () => {
+    const files = sourceFiles(["app", "components", "lib", "public"]);
+    expect(files.length).toBeGreaterThan(20);
+    for (const file of files) {
+      const text = readFileSync(file, "utf8");
+      for (const key of REMOVED) expect(text.includes(key), `${key} in ${file}`).toBe(false);
+    }
+  });
+
+  it("the old success panel is gone from the Report screen", () => {
+    const report = readFileSync("components/ReportView.tsx", "utf8");
+    expect(report).not.toContain("report-sent");
+    expect(report).not.toContain("report.sent_");
+    expect(report).toContain('router.replace("/report/sent")');
   });
 });

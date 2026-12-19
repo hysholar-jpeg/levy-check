@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useEffect,
   useMemo,
@@ -10,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { getAiStatus } from "@/lib/ai-status";
-import { caseFieldsFromVerdict, saveCase, type DraftText } from "@/lib/cases";
+import { caseFieldsFromVerdict, saveCase, updateCase, type DraftText } from "@/lib/cases";
 import { getBrowserSessionStore, type CheckSession } from "@/lib/check-session";
 import { buildComplaint } from "@/lib/complaint";
 import { evaluate, type AuthorityId, type Route, type Verdict } from "@/lib/engine";
@@ -31,6 +32,7 @@ import {
   reportRequestBody,
 } from "@/lib/report-email";
 import { getReportStatus, sendReport, type ReportStatus } from "@/lib/report-status";
+import { getBrowserSentStore, makeSentReceipt } from "@/lib/sent-receipt";
 import { ChoiceButton } from "./ChoiceButton";
 import { DraftBox } from "./DraftBox";
 
@@ -96,9 +98,9 @@ function Report({ session, verdict }: { session: CheckSession; verdict: Verdict 
   const online = useSyncExternalStore(subscribeOnline, readOnline, readOnlineOnServer);
   // One-tap sending shows only when the server says it is set up.
   const [status, setStatus] = useState<ReportStatus>("unknown");
-  // A case saved on this screen (by Save or by Send): never save a second one.
-  const savedHere = useRef(false);
-  const [sentAndSaved, setSentAndSaved] = useState(false);
+  // The id of a case saved on this screen by Save: Send adds the reference
+  // number to it instead of saving a second case.
+  const savedHere = useRef<string | null>(null);
 
   useEffect(() => {
     if (!reportable) return;
@@ -144,15 +146,7 @@ function Report({ session, verdict }: { session: CheckSession; verdict: Verdict 
           {t("report.loading")}
         </p>
       ) : mode === "send" ? (
-        <SendReport
-          session={session}
-          verdict={verdict}
-          alreadySaved={() => savedHere.current}
-          onSaved={() => {
-            savedHere.current = true;
-            setSentAndSaved(true);
-          }}
-        >
+        <SendReport session={session} verdict={verdict} savedCaseId={() => savedHere.current}>
           {calm}
         </SendReport>
       ) : (
@@ -200,9 +194,8 @@ function Report({ session, verdict }: { session: CheckSession; verdict: Verdict 
           <Drafts
             session={session}
             verdict={verdict}
-            alreadySaved={sentAndSaved}
-            onSaved={() => {
-              savedHere.current = true;
+            onSaved={(id) => {
+              savedHere.current = id;
             }}
             showBack={mode === "plain"}
           />
@@ -217,34 +210,32 @@ function Report({ session, verdict }: { session: CheckSession; verdict: Verdict 
   );
 }
 
-type SendState =
-  | { phase: "idle" | "sending" | "busy" | "busy_all" | "failed" }
-  | { phase: "sent"; to: "office" | "inbox"; authorityId: AuthorityId; saved: boolean };
+type SendPhase = "idle" | "sending" | "busy" | "busy_all" | "failed";
 
 /**
  * One-tap sending (top of the Report screen). The preview is built with the
- * same code the server uses to build the email, so it is exactly what is sent.
+ * same code the server uses to build the email, so it is exactly what is sent
+ * (the server adds only the reference number). When the report is sent, the
+ * case is saved in My Cases and the confirmation page /report/sent opens.
  */
 function SendReport({
   session,
   verdict,
-  alreadySaved,
-  onSaved,
+  savedCaseId,
   children,
 }: {
   session: CheckSession;
   verdict: Verdict;
-  /** True when this report was already saved on this screen (Save to My Cases). */
-  alreadySaved: () => boolean;
-  onSaved: () => void;
-  /** Shown under the button (and under the success panel), above the preview. */
+  /** The case already saved on this screen with Save to My Cases, or null. */
+  savedCaseId: () => string | null;
+  /** Shown under the button, above the preview. */
   children: ReactNode;
 }) {
   const { lang, t } = useI18n();
+  const router = useRouter();
   const online = useSyncExternalStore(subscribeOnline, readOnline, readOnlineOnServer);
-  const [state, setState] = useState<SendState>({ phase: "idle" });
+  const [phase, setPhase] = useState<SendPhase>("idle");
   const busy = useRef(false);
-  const panel = useRef<HTMLElement>(null);
 
   // The report goes to the first office on the route.
   const officeId = verdict.authorities[0].id;
@@ -259,77 +250,50 @@ function SendReport({
     return { email: buildReportEmail(input), yo: buildReportDrafts(input).yo };
   }, [verdict, session, officeId]);
 
-  useEffect(() => {
-    if (state.phase === "sent") panel.current?.focus();
-  }, [state.phase]);
-
   const onSend = async () => {
     if (busy.current || !online) return;
     busy.current = true;
-    setState({ phase: "sending" });
+    setPhase("sending");
     const outcome = await sendReport(reportRequestBody(session, officeId));
-    busy.current = false;
     if (outcome.kind !== "sent") {
-      setState({ phase: outcome.kind });
+      busy.current = false;
+      setPhase(outcome.kind);
       return;
     }
+    // Sent. The button stays off ("Sending…") until the next page opens.
+    const sentAt = new Date();
     const sentId =
       outcome.authority_id !== null && verdict.authorities.some((r) => r.id === outcome.authority_id)
         ? outcome.authority_id
         : officeId;
-    // Save it in My Cases, with the same fields as the Save button, unless it
-    // was saved on this screen already (then there is no second case).
-    const sentOffice = getAuthority(sentId);
-    const template = (l: Language) =>
-      buildComplaint({ verdict, session, authority: sentOffice, lang: l });
-    const saved =
-      alreadySaved() ||
-      saveCase({
-        ...caseFieldsFromVerdict(verdict),
-        authority_ids: caseAuthorityIds(verdict.authorities, sentId),
-        demand_name: session.demand_name,
-        amount_ngn: session.demand.amount_ngn,
-        drafts: { en: template("en"), yo: template("yo") },
-      }) !== null;
-    if (saved) onSaved();
-    setState({ phase: "sent", to: outcome.to, authorityId: sentId, saved });
+    const sent = { report_ref: outcome.ref, sent_at: sentAt.toISOString() };
+    // Saved with Save already: add the reference number to that case.
+    // Otherwise save it now, with the same fields as the Save button.
+    const earlier = savedCaseId();
+    let caseId = earlier === null ? null : (updateCase(earlier, sent)?.id ?? null);
+    if (caseId === null) {
+      const sentOffice = getAuthority(sentId);
+      const template = (l: Language) =>
+        buildComplaint({ verdict, session, authority: sentOffice, lang: l });
+      caseId =
+        saveCase({
+          ...caseFieldsFromVerdict(verdict),
+          authority_ids: caseAuthorityIds(verdict.authorities, sentId),
+          demand_name: session.demand_name,
+          amount_ngn: session.demand.amount_ngn,
+          drafts: { en: template("en"), yo: template("yo") },
+          ...sent,
+        })?.id ?? null;
+    }
+    // Only the 9 receipt fields go to the confirmation page: no typed name.
+    getBrowserSentStore().save(
+      makeSentReceipt({ outcome, authorityId: sentId, verdict, demand: session.demand, caseId, sentAt }),
+    );
+    // Replace, not push: the phone's Back button cannot return to Send.
+    router.replace("/report/sent");
   };
 
-  if (state.phase === "sent") {
-    const office = getAuthority(state.authorityId);
-    const name = lang === "yo" ? office.name_yo : office.name_en;
-    return (
-      <>
-        <section
-          ref={panel}
-          tabIndex={-1}
-          role="status"
-          data-testid="report-sent"
-          className="flex flex-col gap-4 rounded-lg border-2 border-approved bg-[#ecfdf3] p-5"
-        >
-          <p className="flex items-center gap-3 text-2xl font-bold text-approved">
-            <CheckIcon />
-            {t("report.sent_title")}
-          </p>
-          <p className="text-lg">
-            {state.to === "inbox"
-              ? t("report.sent_inbox", { office: name })
-              : t("report.sent_office", { office: name })}
-          </p>
-          <p className="text-lg font-semibold">
-            {state.saved ? t("report.sent_saved") : t("report.save_failed")}
-          </p>
-          {state.saved && <ButtonLink href="/cases">{t("report.go_cases")}</ButtonLink>}
-          <ButtonLink href="/check" secondary>
-            {t("report.check_another")}
-          </ButtonLink>
-        </section>
-        {children}
-      </>
-    );
-  }
-
-  const sending = state.phase === "sending";
+  const sending = phase === "sending";
   return (
     <>
       <section aria-label={t("report.send")} className="flex flex-col gap-3">
@@ -347,15 +311,15 @@ function SendReport({
           <p role="status" className="text-lg font-semibold">
             {t("report.send_offline")}
           </p>
-        ) : state.phase === "busy" ? (
+        ) : phase === "busy" ? (
           <p role="alert" className="text-lg font-semibold text-prohibited">
             {t("report.send_busy")}
           </p>
-        ) : state.phase === "busy_all" ? (
+        ) : phase === "busy_all" ? (
           <p role="alert" className="text-lg font-semibold text-prohibited">
             {t("report.send_busy_all")}
           </p>
-        ) : state.phase === "failed" ? (
+        ) : phase === "failed" ? (
           <p role="alert" className="text-lg font-semibold text-prohibited">
             {t("report.send_failed")}
           </p>
@@ -374,6 +338,7 @@ function SendReport({
           <p className="text-base font-bold break-words">{preview.email.subject}</p>
           <p className="text-base break-words whitespace-pre-wrap">{preview.email.text}</p>
         </div>
+        <p className="text-base text-grey">{t("report.preview_ref")}</p>
       </section>
       {lang === "yo" && (
         <section aria-labelledby="preview-yo-title" className="flex flex-col gap-3">
@@ -392,27 +357,6 @@ function SendReport({
         </section>
       )}
     </>
-  );
-}
-
-function CheckIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="36"
-      height="36"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-      className="shrink-0"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <path d="M7 12.5l3.5 3.5L17 9" />
-    </svg>
   );
 }
 
@@ -466,16 +410,13 @@ type AiDrafts = Partial<Record<string, DraftText>>;
 function Drafts({
   session,
   verdict,
-  alreadySaved = false,
   onSaved,
   showBack = true,
 }: {
   session: CheckSession;
   verdict: Verdict;
-  /** The report was sent and saved already: no second Save button. */
-  alreadySaved?: boolean;
-  /** Called when the Save button saved the case. */
-  onSaved?: () => void;
+  /** Called with the case id when the Save button saved the case. */
+  onSaved?: (id: string) => void;
   showBack?: boolean;
 }) {
   const { lang, t } = useI18n();
@@ -534,7 +475,7 @@ function Drafts({
       drafts: { en: en.draft, yo: yo.draft },
     });
     setSaved(result ? "saved" : "failed");
-    if (result) onSaved?.();
+    if (result) onSaved?.(result.id);
   };
 
   return (
@@ -580,7 +521,7 @@ function Drafts({
         note={t("report.yo_check")}
         email={email}
       />
-      {saved === "saved" || alreadySaved ? (
+      {saved === "saved" ? (
         <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4">
           <p role="status" className="text-lg font-semibold">
             {t("report.saved")}
