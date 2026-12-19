@@ -43,7 +43,7 @@ describe("share links", () => {
   });
 
   it("mailto has an empty recipient when the data has no email", () => {
-    const link = mailtoLink(draft, officeEmail(getAuthority("A-OMBUD")));
+    const link = mailtoLink(draft, officeEmail(getAuthority("A-LG")));
     expect(link.startsWith("mailto:?subject=")).toBe(true);
     const url = new URL(link);
     expect(url.searchParams.get("subject")).toBe(draft.subject);

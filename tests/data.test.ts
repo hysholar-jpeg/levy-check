@@ -49,20 +49,31 @@ describe("seed data (BRIEF 6.2 and 6.3)", () => {
     );
   });
 
-  it("every contact value is flagged for verification (none confirmed yet)", () => {
+  it("a contact is confirmed (verify false) only with a value and an official-website source", () => {
     const parsed = Authorities.parse(authorities);
     for (const a of parsed.authorities) {
       for (const [kind, c] of Object.entries(a.contacts)) {
-        expect(c.verify, `${a.id}.${kind}`).toBe(true);
+        if (c.value === null) expect(c.verify, `${a.id}.${kind}`).toBe(true);
+        if (!c.verify) expect(c.source ?? "", `${a.id}.${kind}`).toMatch(/official website .*checked \d{4}-\d{2}-\d{2}/);
       }
     }
   });
 
-  it("no phone number, Tax Ombud or PCC contact is filled in (none are in the BRIEF)", () => {
+  it("emails are the ones shown on each office's official website (checked 2026-12-19)", () => {
+    const parsed = Authorities.parse(authorities);
+    const email = (id: string) => parsed.authorities.find((a) => a.id === id)!.contacts.email;
+    expect(email("A-KWIRS")).toMatchObject({ value: "helpdesk@kw-irs.com", verify: false });
+    expect(email("A-OMBUD")).toMatchObject({ value: "contactus@taxombud.gov.ng", verify: false });
+    expect(email("A-PCC")).toMatchObject({ value: "kwara@pcc.gov.ng", verify: false });
+    expect(email("A-LG").value).toBeNull();
+    expect(email("A-POLICE").value).toBeNull();
+  });
+
+  it("no phone number is filled in, and LG and Police have no contacts", () => {
     const parsed = Authorities.parse(authorities);
     for (const a of parsed.authorities) {
       expect(a.contacts.phone.value, a.id).toBeNull();
-      if (a.id !== "A-KWIRS") {
+      if (a.id === "A-LG" || a.id === "A-POLICE") {
         for (const c of Object.values(a.contacts)) expect(c.value, a.id).toBeNull();
       }
     }
