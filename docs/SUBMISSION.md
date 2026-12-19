@@ -47,6 +47,8 @@ Before submitting, make sure every claim in it is true on the live link (574 cha
 
 ## Two-minute video script
 
+The full version, with the exact taps, a fallback if the AI is slow, and answers to likely judges' questions, is in [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md).
+
 | Time | Show | Say |
 |---|---|---|
 | 0:00 to 0:10 | A hand holding a sample ticket | "A trader in Ilorin is asked for money. Is it approved? How much? Where do they complain?" |
