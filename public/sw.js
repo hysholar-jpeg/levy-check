@@ -1,8 +1,8 @@
 // Levy Check service worker (BRIEF Phase 5): caches the app shell and data
 // so the Pick path works offline after one visit. No user data is cached:
 // API calls (/api/*) are never stored.
-const CACHE = "levycheck-v1";
-const SHELL = ["/", "/check", "/result", "/about", "/scan", "/report", "/cases"];
+const CACHE = "levycheck-v2";
+const SHELL = ["/", "/check", "/result", "/about", "/scan", "/report", "/report/sent", "/cases"];
 
 /** fetch with a time limit, so one slow request cannot block the install. */
 async function fetchWithTimeout(url, ms = 5000) {
