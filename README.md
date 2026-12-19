@@ -13,11 +13,11 @@ Built for the Kwara AI Summit 2.0 Hackathon (Govern track). The full spec is in 
 ## What it does
 - **Check a demand in two taps.** "What were you asked to pay for?" (big buttons), then "How much did they ask for?" (or "I don't know the amount"). Or take a photo of the ticket, type or paste the message, or say it out loud in English (reading a photo or message needs AI).
 - **Get a clear answer:** On the approved list, Different amount, Not allowed, Not on our list, or Not sure yet. Each answer shows the rule (for example "Rule L-DT"), its source and date, and the register version.
-- **How to pay or where to report.** One big **Send report** button emails a drafted, anonymous report (English) to the Levy Check reports desk. A confirmation page then says "Your report has been sent." and gives a reference number such as LC-261219-4F7K (also in the email subject), where it went, what was reported and what happens next. Under "Other ways to report": the offices in order, with contact details confirmed on their official websites, and ready-made messages in English and Yoruba (copy, WhatsApp, email).
+- **How to pay or where to report.** One big **Send report** button emails a drafted, anonymous report (English) straight to the office, using the email confirmed on its official website, with a copy to the Levy Check reports desk (when `REPORT_SEND_TO_OFFICES=true`; otherwise only to the desk, which passes it on). A confirmation page then says "Your report has been sent." and gives a reference number such as LC-261219-4F7K (also in the email subject), where it went, what was reported and what happens next. Under "Other ways to report": the offices in order, with contact details confirmed on their official websites, and ready-made messages in English and Yoruba (copy, WhatsApp, email).
 - **My Cases** keeps saved reports on this phone only, with the reference number of a sent report, a follow-up date and an escalation message.
 - **Verdicts come from fixed rules in code** (`lib/engine`) using the list in `data/register.json`. AI never decides whether a levy is legal; it only reads a photo or message into fields and drafts the message.
 - **Speak instead of typing (English only).** On the scan screen, a microphone button fills the text box from your voice, using the browser's own speech recognition. The words can be corrected before anything is read. There is no server code or key for this, and we never receive or keep the sound, but in Chrome the browser itself sends it to Google. Yoruba and Pidgin speech are not supported: type those.
-- **No accounts, no sign-in.** Nothing is kept on our server. If you tap **Send report**, the report is emailed to the Levy Check reports desk without your name or phone number. Photos are shrunk in the browser, used once, and never stored.
+- **No accounts, no sign-in.** Nothing is kept on our server. If you tap **Send report**, the report is emailed for you, without your name or phone number, to the office we show, and the Levy Check reports desk keeps a copy. Photos are shrunk in the browser, used once, and never stored.
 
 ## Run it
 
@@ -44,8 +44,8 @@ See [`.env.example`](.env.example). All are server-side only.
 | `REPORT_EMAIL_PROVIDER` | The email service that sends one-tap reports. Only `brevo` is implemented (any letter case). |
 | `REPORT_EMAIL_API_KEY` | The Brevo API key. Secret: set it in Vercel only, never in the repo. |
 | `REPORT_EMAIL_FROM` | The sender address, a plain email address such as `reports@example.org`. It must be a sender verified in Brevo. |
-| `REPORT_EMAIL_TO` | The Levy Check inbox (the reports desk) that receives every report and passes it to the office. |
-| `REPORT_SEND_TO_OFFICES` | Keep `false`. With `true`, a report goes straight to an office only if its email is confirmed (`verify: false`, with a source) and the register is not sample data; otherwise it still goes to `REPORT_EMAIL_TO`. A report sent to an office has `REPORT_EMAIL_TO` as its reply-to address. |
+| `REPORT_EMAIL_TO` | The Levy Check inbox (the reports desk). With `REPORT_SEND_TO_OFFICES=false` it receives every report and passes it to the office; with `true` it gets a hidden copy of each one. |
+| `REPORT_SEND_TO_OFFICES` | `true` sends each report straight to the office: the first office on the route that applies in every case and whose email is confirmed on its official website (`verify: false`, with a source), so nobody types an address. An office that applies only in some cases ("if named on the ticket", "if the first office does not fix it", "for information") is never emailed directly. Today that means the Tax Ombud for most reports, and KW-IRS for association pit fees or when a KW-IRS officer is named; reports for the Local Government office (no confirmed email) go to `REPORT_EMAIL_TO`. `REPORT_EMAIL_TO` gets a hidden copy and is the reply-to address. While amounts are samples, a "different amount" report says so in the email. `false` (the default) sends every report to `REPORT_EMAIL_TO` only. |
 
 The **Send report** button shows only when `REPORT_EMAIL_PROVIDER` is `brevo`, `REPORT_EMAIL_API_KEY` is set, and `REPORT_EMAIL_FROM` and `REPORT_EMAIL_TO` are both valid email addresses; otherwise the Report screen keeps the copy, WhatsApp and email drafts. `GET /api/report` only says `true` or `false`; it never shows a setting.
 
@@ -60,7 +60,7 @@ The **Send report** button shows only when `REPORT_EMAIL_PROVIDER` is `brevo`, `
 4. Deploy, open the URL on a phone, switch the language, reload: the language should be kept.
 5. The app has no sign-in. If Vercel shows a login page, turn off **Settings, Deployment Protection, Vercel Authentication** for the project, and share the production domain.
 6. To turn AI on later: set `AI_DISABLED=false`, `AI_PROVIDER=anthropic`, `AI_MODEL` and `AI_API_KEY` in Vercel (never in the repo), then redeploy.
-7. To turn on **Send report**: in Brevo, create an API key and verify a sender address; then set `REPORT_EMAIL_PROVIDER=brevo`, `REPORT_EMAIL_API_KEY`, `REPORT_EMAIL_FROM` (the verified sender), `REPORT_EMAIL_TO` (the inbox that receives reports) and `REPORT_SEND_TO_OFFICES=false` in Vercel, then redeploy.
+7. To turn on **Send report**: in Brevo, create an API key and verify a sender address; then set `REPORT_EMAIL_PROVIDER=brevo`, `REPORT_EMAIL_API_KEY`, `REPORT_EMAIL_FROM` (the verified sender), `REPORT_EMAIL_TO` (the inbox that receives reports or their copies) and `REPORT_SEND_TO_OFFICES` (`true` to send straight to the offices, `false` to send only to the inbox) in Vercel, then redeploy.
 
 ## Stack
 
