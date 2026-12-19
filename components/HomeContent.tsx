@@ -1,39 +1,171 @@
 "use client";
 
 import Link from "next/link";
+import { useSyncExternalStore, type ComponentType } from "react";
+import { countCases, subscribeToCases } from "@/lib/case-count";
+import { browserStorage } from "@/lib/cases";
+import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import {
+  CameraIcon,
+  ChatIcon,
+  ChevronIcon,
+  ClipboardCheckIcon,
+  FolderIcon,
+  GlobeIcon,
+  LockIcon,
+  OfflineIcon,
+  ReceiptArt,
+  RuleCheckIcon,
+  ScalesIcon,
+  SendIcon,
+  ShieldIcon,
+} from "./HomeIcons";
 import { SampleBanner } from "./SampleBanner";
+
+// Saved-case count from localStorage. The server always renders 0 (no badge),
+// so the first browser render matches and hydration has no mismatch.
+const subscribe = (onChange: () => void) => subscribeToCases(window, onChange);
+const readCount = () => countCases(browserStorage());
+const readCountOnServer = () => 0;
+
+type Item = { key: MessageKey; Icon: ComponentType<{ className?: string }> };
+
+const STEPS: Item[] = [
+  { key: "home.how_1", Icon: ChatIcon },
+  { key: "home.how_2", Icon: RuleCheckIcon },
+  { key: "home.how_3", Icon: SendIcon },
+];
+
+const TRUST: Item[] = [
+  { key: "home.trust_rules", Icon: ScalesIcon },
+  { key: "home.trust_private", Icon: LockIcon },
+  { key: "home.trust_offline", Icon: OfflineIcon },
+  { key: "home.trust_lang", Icon: GlobeIcon },
+];
 
 /** Home screen (BRIEF 4.1 screen 1): name, tagline, two main actions, My Cases, sample banner. */
 export function HomeContent() {
   const { t } = useI18n();
+  const caseCount = useSyncExternalStore(subscribe, readCount, readCountOnServer);
+
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8">
-      <div>
-        <h1 className="text-3xl font-bold text-navy">{t("app.name")}</h1>
-        <p className="mt-2 text-xl text-navy">{t("app.tagline")}</p>
+    <main className="flex w-full flex-1 flex-col">
+      <section className="hero-band bg-navy text-white">
+        <div className="mx-auto max-w-xl px-4 pb-16 pt-6 sm:pb-20 sm:pt-10">
+          <div className="flex items-start justify-between gap-3">
+            <h1>
+              <span className="block text-base font-semibold uppercase tracking-wider text-white/80">
+                {t("app.name")}
+              </span>
+              <span className="mt-1 block text-3xl font-extrabold leading-tight text-balance min-[360px]:text-4xl sm:text-5xl">
+                {t("app.tagline")}
+              </span>
+            </h1>
+            <ReceiptArt className="mt-1 w-20 shrink-0 min-[360px]:w-24 sm:w-32" />
+          </div>
+          <p className="mt-4 text-lg leading-relaxed text-white/90">{t("home.intro")}</p>
+        </div>
+      </section>
+
+      <div className="mx-auto -mt-10 w-full max-w-xl px-4">
+        <div className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-3 shadow-lg">
+          <Link
+            href="/check"
+            className="flex min-h-18 items-center gap-3 rounded-xl bg-teal px-3 py-3 sm:px-4 text-white hover:brightness-95 active:brightness-90"
+          >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/15">
+              <ClipboardCheckIcon className="h-7 w-7" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-xl font-bold leading-tight">{t("home.check")}</span>
+              <span className="text-base">{t("home.check_hint")}</span>
+            </span>
+            <ChevronIcon className="hidden h-6 w-6 shrink-0 min-[360px]:block" />
+          </Link>
+          <Link
+            href="/scan"
+            className="flex min-h-18 items-center gap-3 rounded-xl border-2 border-teal bg-white px-3 py-3 text-teal sm:px-4 hover:bg-page active:bg-line"
+          >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-teal/10">
+              <CameraIcon className="h-7 w-7" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-xl font-bold leading-tight">{t("home.scan")}</span>
+              <span className="text-base text-grey">{t("home.scan_hint")}</span>
+            </span>
+            <ChevronIcon className="hidden h-6 w-6 shrink-0 min-[360px]:block" />
+          </Link>
+          <Link
+            href="/cases"
+            className="flex min-h-12 items-center justify-center gap-2 self-center rounded-lg px-4 text-lg font-semibold text-teal hover:bg-page"
+          >
+            <FolderIcon className="h-6 w-6 shrink-0" />
+            <span className="underline underline-offset-4">{t("home.cases")}</span>
+            {caseCount > 0 && (
+              <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-teal px-2 text-base font-bold text-white">
+                {caseCount}
+              </span>
+            )}
+          </Link>
+        </div>
       </div>
-      <div className="flex flex-col gap-4">
-        <Link
-          href="/check"
-          className="flex min-h-16 items-center justify-center rounded-lg bg-teal px-4 py-4 text-center text-xl font-bold text-white"
+
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 pb-4 pt-8">
+        <section aria-labelledby="how-title">
+          <h2 id="how-title" className="text-2xl font-bold">
+            {t("home.how_title")}
+          </h2>
+          <ol className="mt-4 divide-y divide-line rounded-2xl border border-line bg-white">
+            {STEPS.map(({ key, Icon }, i) => (
+              <li key={key} className="flex items-center gap-4 p-4">
+                <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-teal/10 text-teal">
+                  <Icon className="h-7 w-7" />
+                  <span
+                    aria-hidden="true"
+                    className="absolute -left-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-navy text-base font-bold leading-none text-white"
+                  >
+                    {i + 1}
+                  </span>
+                </span>
+                <p className="text-lg leading-snug">{t(key)}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section aria-labelledby="trust-title">
+          <h2 id="trust-title" className="text-2xl font-bold">
+            {t("home.trust_title")}
+          </h2>
+          <ul className="mt-4 grid grid-cols-2 gap-3">
+            {TRUST.map(({ key, Icon }) => (
+              <li
+                key={key}
+                className="flex flex-col gap-2 rounded-2xl border border-line bg-white p-4"
+              >
+                <Icon className="h-7 w-7 text-teal" />
+                <span className="text-base font-semibold leading-snug">{t(key)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section
+          aria-labelledby="safety-title"
+          className="flex gap-3 rounded-2xl border border-l-4 border-line border-l-amber bg-white p-4"
         >
-          {t("home.check")}
-        </Link>
-        <Link
-          href="/scan"
-          className="flex min-h-16 items-center justify-center rounded-lg border-2 border-teal bg-white px-4 py-4 text-center text-xl font-bold text-teal"
-        >
-          {t("home.scan")}
-        </Link>
-        <Link
-          href="/cases"
-          className="flex min-h-12 items-center justify-center self-center px-4 text-lg font-semibold text-teal underline"
-        >
-          {t("home.cases")}
-        </Link>
+          <ShieldIcon className="h-7 w-7 shrink-0 text-amber" />
+          <div>
+            <h2 id="safety-title" className="text-lg font-bold">
+              {t("home.safety_title")}
+            </h2>
+            <p className="mt-1 text-base">{t("home.safety_text")}</p>
+          </div>
+        </section>
+
+        <SampleBanner />
       </div>
-      <SampleBanner />
     </main>
   );
 }

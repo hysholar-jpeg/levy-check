@@ -36,3 +36,13 @@ body {
 .bg-navy :focus-visible {
   outline-color: #fff;
 }
+
+/* Home hero: navy with a soft teal lower edge and a faint dot pattern. CSS only,
+   no images. The top stays plain navy so it joins the top bar without a seam. */
+.hero-band {
+  background-color: var(--color-navy);
+  background-image:
+    linear-gradient(to bottom, transparent 45%, rgb(15 118 110 / 0.4)),
+    radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: auto, 18px 18px;
+}
