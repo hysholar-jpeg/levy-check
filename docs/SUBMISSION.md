@@ -14,18 +14,19 @@ Levy Check: is this levy approved, and where do you report it if not?
 Traders, shop owners and keke riders in Kwara can face several levies and often can't tell which are approved, how to pay, or where to complain. Levy Check is a mobile web guide: pick your trade or photograph a ticket, and it compares the demand with a register of approved levies and banned collections (sample data in this prototype), explains the rule behind its answer, says when it is unsure, then shows how to pay officially or drafts a complaint for the right office, in English and Yoruba. Tested on 16 sample cases. I directed an AI agent task by task and logged what I fixed.
 ```
 
-Before submitting, make sure every claim in it is true on the live link. If photo reading is off (no AI key), change "pick your trade or photograph a ticket" to "pick your trade or type what happened, with photo reading when an AI key is set", and recount. "Tested on 16 sample cases" is true only once you have also run T09 to T13 with an AI key on the live link: today 11 cases pass in the browser and T09 to T13 are tested only in their rule and route parts (see the README table). Until then, write "Tested on 16 sample cases, 11 end to end" or run them first.
+Before submitting, make sure every claim in it is true on the live link. The AI key is set in production, so text reading works live, but no photo has been read live yet. Run T09 and T10 on a phone first, and keep "photograph a ticket" only if a real photo gives a sensible reading; otherwise change it to "pick your trade or type what happened" and recount. "Tested on 16 sample cases" is true end to end for 14 cases today: T01 to T08 and T14 to T16 pass in the browser, and T11 to T13 passed on the live link with AI on (see the README table). T09 and T10 are the photo cases and have not been run live. Until you have run them, write "Tested on 16 sample cases, 14 end to end" (that adds 15 characters: recount against the 600 limit).
 
 ## Links
 
-- Prototype: [your Vercel URL]
+- Prototype: https://levy-check.vercel.app
 - Repo: https://github.com/hysholar-jpeg/levy-check
 
 ## Tools used (the rules require naming them)
 
-- Build agent: Claude Code (cloud session) [add the model name shown in your session], directing sub-agents for parallel build waves and reviews.
-- Planning: [the tool you used to write the Build Pack before the event].
-- Runtime model the app calls: none in the demo unless you set `AI_PROVIDER`, `AI_MODEL` and `AI_API_KEY` in Vercel. The code supports Anthropic (Claude).
+- Build agent: Claude Code (cloud session) running Claude Opus 5.5 (the model named in the commit trailers), directing sub-agents for parallel build waves and reviews.
+- Planning: ChatGPT (OpenAI), used before the event to write the Build Pack (`docs/BRIEF.md`).
+- Runtime model the app calls: Anthropic Claude `claude-opus-5-5` (set in `AI_MODEL`), through `lib/ai.ts` on the server only, for two jobs: reading a photo or message into fields, and drafting the complaint message. It never decides a verdict; fixed rules in code do. AI is switched on in the live deployment; with it off the app still works through the question path and template messages.
+- Speech to text (optional, English only): the microphone button on the scan screen uses the browser's own speech recognition. In Chrome that is Google's service, called by the browser, not by our server. The app never records, receives or stores the sound.
 
 ## Five slides (PDF)
 
@@ -41,6 +42,8 @@ Before submitting, make sure every claim in it is true on the live link. If phot
 - An agent found that the question pages were loading a 113 KB validation library they did not need; it moved the word lists out so phones on slow data load less.
 - The offline mode hung on install because pages that did not exist yet were left unread; the fix reads every response and adds a 5-second time limit, then the airplane-mode test (T14) passed.
 - You chose the Build Pack over an earlier starter brief that was already in the GitHub repo; the agent stopped and asked instead of picking.
+- A test on a real phone showed the photo button only opened the camera, with no way to choose a photo from the gallery. One attribute (`capture`) on the file input forced it; removing it fixed it (commit 2ce2e86).
+- Asked to add voice input for English, Yoruba and Pidgin, the agent first checked what speech-to-text can do. Mixed English-Yoruba speech is unreliable in every system found, so you chose English only, using the browser's own recognition (no server, no key). The words land in the text box so a person can correct a misheard amount before anything is checked.
 
 ## Two-minute video script
 
