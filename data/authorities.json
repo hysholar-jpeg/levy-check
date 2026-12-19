@@ -18,7 +18,7 @@
         "email": {
           "value": "helpdesk@kw-irs.com",
           "verify": false,
-          "source": "KW-IRS official website kwirs.com (the state address irs.kw.gov.ng forwards there), checked 2026-12-19"
+          "source": "KW-IRS official website kwirs.com, on the contact page kwirs.com/contact and in the site header (irs.kw.gov.ng forwards there), checked 2026-12-19"
         },
         "address": {
           "value": "27 Ahmadu Bello Way, GRA, Ilorin, Kwara State",
@@ -50,7 +50,7 @@
         "email": {
           "value": "contactus@taxombud.gov.ng",
           "verify": false,
-          "source": "Office of the Tax Ombud official website taxombud.gov.ng, checked 2026-12-19"
+          "source": "Office of the Tax Ombud official website taxombud.gov.ng, on the contact page taxombud.gov.ng/about-us/contact/ and the home page, checked 2026-12-19"
         },
         "address": {
           "value": "Plot 574, Yakubu Gowon Crescent, Opposite World Bank, Abuja",

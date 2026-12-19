@@ -448,7 +448,7 @@ function Office({ route, index }: { route: Route; index: number }) {
               </span>
               {detail.verify && <span className="text-amber">{t("report.please_check")}</span>}
               {detail.source && (
-                <span className="text-grey">{t("report.contact_source", { source: detail.source })}</span>
+                <span className="break-words text-grey">{t("report.contact_source", { source: detail.source })}</span>
               )}
             </li>
           ))}
