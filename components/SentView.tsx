@@ -182,7 +182,12 @@ function RefCard({ reference }: { reference: string }) {
       >
         {copy === "copied" ? t("report.copied") : t("report.copy")}
       </button>
-      <p role="status" aria-live="polite" className="text-base empty:hidden">
+      {/* The button already says "Copied" on screen; this line tells screen readers. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className={copy === "failed" ? "text-lg font-semibold" : "sr-only"}
+      >
         {copy === "copied" ? t("report.copied") : copy === "failed" ? t("report.copy_failed") : ""}
       </p>
       <p className="text-lg">{t("sent.ref_keep")}</p>
