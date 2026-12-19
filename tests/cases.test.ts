@@ -119,6 +119,65 @@ describe("cases in storage", () => {
     expect(listCases(storage)).toEqual([good]);
   });
 
+  it("keeps the reference number and send time of a sent report", () => {
+    const storage = fakeStorage();
+    const sent = saveCase(
+      { ...input, report_ref: "LC-261219-4F7K", sent_at: "2026-12-19T08:00:05.000Z" },
+      storage,
+      new Date("2026-12-19T08:00:05Z"),
+    )!;
+    expect(sent.report_ref).toBe("LC-261219-4F7K");
+    expect(sent.sent_at).toBe("2026-12-19T08:00:05.000Z");
+    expect(listCases(storage)).toEqual([sent]);
+
+    // A case saved first and sent later gets them with updateCase.
+    const first = saveCase(input, storage, new Date("2026-12-19T07:00:00Z"))!;
+    expect(first).not.toHaveProperty("report_ref");
+    const updated = updateCase(
+      first.id,
+      { report_ref: "LC-261219-ABCD", sent_at: "2026-12-19T07:05:00.000Z" },
+      storage,
+    )!;
+    expect(updated.report_ref).toBe("LC-261219-ABCD");
+    expect(listCases(storage).find((c) => c.id === first.id)?.sent_at).toBe("2026-12-19T07:05:00.000Z");
+
+    // Sent without a reference number (an older server): null is kept.
+    const noRef = saveCase({ ...input, report_ref: null, sent_at: "2026-12-19T09:00:00.000Z" }, storage)!;
+    expect(listCases(storage).find((c) => c.id === noRef.id)?.report_ref).toBeNull();
+  });
+
+  it("still loads cases saved before report_ref and sent_at existed", () => {
+    const old = {
+      id: "old-1",
+      created_at: "2026-12-18T10:00:00.000Z",
+      status: "PROHIBITED",
+      rule_id: "B-STICK",
+      rule_name_en: "Road sticker",
+      rule_name_yo: "Sítíkà ọ̀nà",
+      demand_name: null,
+      amount_ngn: 2000,
+      authority_ids: ["A-OMBUD"],
+      drafts: { en: { subject: "S", body: "B" }, yo: { subject: "S", body: "B" } },
+      follow_up_date: "2026-12-25",
+      escalated_at: null,
+    };
+    const storage = fakeStorage({ [CASES_KEY]: JSON.stringify([old]) });
+    expect(listCases(storage)).toEqual([old]);
+    // And a new sent case is added next to it.
+    saveCase({ ...input, report_ref: "LC-261219-4F7K", sent_at: "2026-12-19T08:00:00.000Z" }, storage);
+    expect(listCases(storage)).toHaveLength(2);
+    expect(listCases(storage).find((c) => c.id === "old-1")).toEqual(old);
+  });
+
+  it("skips a case whose report_ref or sent_at has the wrong type", () => {
+    const storage = fakeStorage();
+    const good = saveCase(input, storage)!;
+    const raw = JSON.parse(storage.data[CASES_KEY]);
+    raw.push({ ...good, id: "bad-ref", report_ref: 42 }, { ...good, id: "bad-time", sent_at: {} });
+    storage.data[CASES_KEY] = JSON.stringify(raw);
+    expect(listCases(storage).map((c) => c.id)).toEqual([good.id]);
+  });
+
   it("does nothing without storage (server render)", () => {
     expect(listCases(null)).toEqual([]);
     expect(saveCase(input, null)).toBeNull();
@@ -144,5 +203,8 @@ describe("cases in storage", () => {
         "status",
       ].sort(),
     );
+    // A sent report adds only its reference number and send time.
+    const sent = saveCase({ ...input, report_ref: "LC-261219-4F7K", sent_at: "2026-12-19T08:00:00.000Z" }, fakeStorage())!;
+    expect(Object.keys(sent).filter((k) => !(k in saved)).sort()).toEqual(["report_ref", "sent_at"]);
   });
 });
